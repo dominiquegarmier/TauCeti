@@ -51,7 +51,7 @@ end
 section
 
 variable {R : Type*} [NormedRing R] [NormedAlgebra ℝ R] [CompleteSpace R]
-  {C N : Subgroup Rˣ} {v w : R}
+  {N : Subgroup Rˣ} {v w : R}
 
 /-- An element of a subgroup normalized by a flow acts trivially on
 the generator modulo the subgroup tangent space. -/
@@ -67,29 +67,24 @@ theorem conjLinear_sub_mem_linearLieAlgebra_of_mem (N : Subgroup Rˣ) (hN : IsCl
   simpa only [mul_assoc] using
     N.mul_mem ha ((Subgroup.mem_normalizer_iff.mp (hv (1 / (n : ℝ) * t)) _).mp (N.inv_mem ha))
 
-variable (C : Subgroup Rˣ) (hN : IsClosed (N : Set Rˣ))
-  (hn : C ≤ Subgroup.normalizer (N : Set Rˣ))
-  (ht : ∀ a ∈ C, ∀ z ∈ C.linearLieAlgebra, Units.conjLinear ℝ a z - z ∈ N.linearLieAlgebra)
-
-include hN hn ht
-
-/-- Suppose `C` normalizes the closed subgroup `N` and acts trivially on its own Lie
-algebra modulo that of `N`. For `v` and `w` tangent to `C`, the exponential of their sum
-agrees with the product of their exponentials modulo `N`. -/
-theorem expUnit_add_mul_mul_inv_mem (hv : v ∈ C.linearLieAlgebra)
-    (hw : w ∈ C.linearLieAlgebra) :
+/-- Suppose the exponential lines of `v` and `w` normalize a closed subgroup `N`.
+If conjugation by the second line fixes `v` modulo the Lie algebra of `N`, then
+the exponential of the sum agrees with the product of the exponentials modulo `N`. -/
+theorem expUnit_add_mul_mul_inv_mem (hN : IsClosed (N : Set Rˣ))
+    (hv : ∀ t : ℝ, expUnit (t • v) ∈ normalizer (N : Set Rˣ))
+    (hw : ∀ t : ℝ, expUnit (t • w) ∈ normalizer (N : Set Rˣ))
+    (ht : ∀ t : ℝ, Units.conjLinear ℝ (expUnit (t • w)) v - v ∈ N.linearLieAlgebra) :
     expUnit (v + w) * (expUnit v * expUnit w)⁻¹ ∈ N := by
   apply hN.mem_of_tendsto ((tendsto_expUnit_smul_mul_expUnit_smul_pow v w).mul_const _)
-  filter_upwards [eventually_gt_atTop 0] with n hn'
-  have hw' := Subgroup.mem_linearLieAlgebra_iff.mp hw (1 / n)
-  have hv' := Subgroup.mem_linearLieAlgebra_iff.mp hv (1 / n)
-  have h₂ := smul_mem_linearLieAlgebra (1 / (n : ℝ)) hv
-  have h₃ := N.expUnit_add_mul_inv_mem_of_normalizer hN (ht _ hw' _ h₂)
-    (fun t ↦ hn (Subgroup.mem_linearLieAlgebra_iff.mp h₂ t))
-  rw [sub_add_cancel, expUnit_conjLinear] at h₃
-  have h := N.mul_pow_mul_inv_mem_of_commute_mod (hn hv') (hn hw')
-    (by simpa only [mul_inv_rev, mul_assoc] using h₃) n
-  rwa [expUnit_one_div_smul_pow v hn', expUnit_one_div_smul_pow w hn'] at h
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  have hsub := smul_mem_linearLieAlgebra (1 / (n : ℝ)) (ht (1 / n))
+  rw [smul_sub, ← map_smul] at hsub
+  have hcomm := N.expUnit_add_mul_inv_mem_of_normalizer (y := (1 / (n : ℝ)) • v) hN hsub
+    (fun t ↦ by rw [smul_smul]; exact hv _)
+  rw [sub_add_cancel, expUnit_conjLinear] at hcomm
+  have h := N.mul_pow_mul_inv_mem_of_commute_mod (hv (1 / n)) (hw (1 / n))
+    (by simpa only [mul_inv_rev, mul_assoc] using hcomm) n
+  rwa [expUnit_one_div_smul_pow v hn, expUnit_one_div_smul_pow w hn] at h
 
 end
 
@@ -110,14 +105,14 @@ theorem expUnit_add_add_mem_of_mul_mul_mem {u : R} (hu : u ∈ C.linearLieSubalg
     (he : expUnit u * expUnit v * expUnit w ∈ N) :
     expUnit (u + v + w) ∈ N := by
   have := FiniteDimensional.completeSpace ℝ R
-  have ht' : ∀ a ∈ C, ∀ z ∈ C.linearLieAlgebra, Units.conjLinear ℝ a z - z ∈ N.linearLieAlgebra :=
-    fun a ha z hz ↦ mem_linearLieSubalgebra_iff.mp
-      (ht a ha z (mem_linearLieSubalgebra_iff.mpr hz))
-  have h₁ := expUnit_add_mul_mul_inv_mem C hN hn ht'
-    (mem_linearLieSubalgebra_iff.mp (C.linearLieSubalgebra.add_mem hu hv))
-    (mem_linearLieSubalgebra_iff.mp hw)
-  have h₂ := expUnit_add_mul_mul_inv_mem C hN hn ht'
-    (mem_linearLieSubalgebra_iff.mp hu) (mem_linearLieSubalgebra_iff.mp hv)
+  have hpair {a b : R} (ha : a ∈ C.linearLieSubalgebra) (hb : b ∈ C.linearLieSubalgebra) :
+      expUnit (a + b) * (expUnit a * expUnit b)⁻¹ ∈ N := by
+    have ha' := mem_linearLieSubalgebra_iff_forall_expUnit_smul_mem.mp ha
+    have hb' := mem_linearLieSubalgebra_iff_forall_expUnit_smul_mem.mp hb
+    exact expUnit_add_mul_mul_inv_mem hN (fun t ↦ hn (ha' t)) (fun t ↦ hn (hb' t))
+      (fun t ↦ mem_linearLieSubalgebra_iff.mp (ht _ (hb' t) a ha))
+  have h₁ := hpair (C.linearLieSubalgebra.add_mem hu hv) hw
+  have h₂ := hpair hu hv
   have hm : expUnit (u + v) * expUnit w ∈ N := by
     have h := N.mul_mem h₂ he
     rwa [← mul_assoc _ (expUnit u * expUnit v), inv_mul_cancel_right] at h
