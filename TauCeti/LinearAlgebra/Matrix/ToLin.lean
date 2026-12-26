@@ -185,6 +185,15 @@ theorem endMatrix_apply (b : Module.Basis ι R (ι → R)) (a : ι × ι) :
     b.endMatrix a = Matrix.toLin'.symm (b.end a) := by
   rw [endMatrix, Module.Basis.map_apply]
 
+/-- The coordinates of a matrix in `b.endMatrix` are the entries of its matrix in `b`. -/
+@[simp] theorem endMatrix_repr_apply (b : Module.Basis ι R (ι → R))
+    (M : Matrix ι ι R) (i j : ι) :
+    b.endMatrix.repr M (i, j) = LinearMap.toMatrix b b M.mulVecLin i j := by
+  rw [endMatrix, Module.Basis.map_repr]
+  change b.end.repr M.mulVecLin (i, j) = _
+  rw [Module.Basis.end_repr_apply]
+  rfl
+
 /-- In `b`-coordinates, the endomorphism at index `(i, j)` has matrix `Matrix.single i j 1`. -/
 @[simp] theorem toMatrix_mulVecLin_endMatrix (b : Module.Basis ι R (ι → R)) (i j : ι) :
     LinearMap.toMatrix b b (b.endMatrix (i, j)).mulVecLin = Matrix.single i j 1 := by
