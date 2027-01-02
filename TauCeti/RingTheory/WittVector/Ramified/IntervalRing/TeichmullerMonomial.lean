@@ -32,12 +32,18 @@ larger of the two monomials by the factor `c`, the value of `π`, and there is a
 ## Main definitions
 
 * `TauCeti.RamifiedWittVector.teichmullerMonomial`: the element `πⁱ [a]` of `B_[r,s]`.
+* `TauCeti.RamifiedWittVector.teichmullerHom`: the multiplicative map `a ↦ [a]` from `A` to
+  `B_[r,s]`.
 * `IsPowMul.teichmullerLift`: the multiplicative map `a ↦ [a]` from an `O`-algebra `R` with a map
   to `{f ≤ 1}` to `B_[r,s]`.
 
 ## Main results
 
-* `TauCeti.RamifiedWittVector.norm_teichmullerMonomial`: `‖πⁱ [a]‖ = cⁱ max (f(a) ^ r, f(a) ^ s)`.
+* `TauCeti.RamifiedWittVector.eq_teichmullerMonomial_of_mul_eq`: an element `z` with
+  `πᵐ [e] z = πⁱ [e a]` is the monomial `πⁱ⁻ᵐ [a]`, if `[e]` can be cancelled in `B_[r,s]`.
+* `TauCeti.RamifiedWittVector.norm_teichmullerMonomial`: `‖πⁱ [a]‖ = cⁱ max (f(a) ^ r, f(a) ^ s)`;
+  `TauCeti.RamifiedWittVector.norm_teichmullerMonomial_natCast_sub_le_one_iff` says when a monomial
+  `πⁱ⁻ᵐ [a]` lies in the unit ball.
 * `TauCeti.RamifiedWittVector.norm_teichmullerMonomial_pow_sub_self`: if `f(a) ≠ 1`, then
   `πⁱ [a ^ q - a]` in `B_[r,s]` and `πⁱ [a]` in `B_[r,q s]` have the same norm.
 * `TauCeti.RamifiedWittVector.norm_teichmullerMonomial_le_norm_sum`: the norm of a finite sum of
@@ -67,7 +73,7 @@ public section
 
 namespace TauCeti.RamifiedWittVector
 
-open IsLocalRing UniformSpace
+open IsLocalRing UniformSpace TauCeti.Huber
 
 variable {O : Type*} [CommRing O] [IsLocalRing O] {π : O} {A : Type*}
   [Finite (ResidueField O)] [Fact (maximalIdeal O = Ideal.span {π})]
@@ -129,6 +135,18 @@ theorem teichmullerMonomial_one_right (i : ℤ) : t i 1 = ((u ^ i : Bˣ) : B) :=
   have h : τ 1 = 1 := Subtype.ext (by simp)
   rw [teichmullerMonomial_def, h, map_one, mul_one]
 
+variable (hpow hπ hc hr hs) in
+/-- The **Teichmüller map** `a ↦ [a]`, as a multiplicative map from `A` to `B_[r,s]`. -/
+noncomputable def teichmullerHom : A →*₀ B where
+  __ := (algebraMap Wᵇ B : Wᵇ →* B).comp τ
+  map_zero' := by simp [← teichmullerMonomial_zero_left]
+
+/-- The defining equation of the Teichmüller map. -/
+@[simp]
+theorem teichmullerHom_apply (a : A) :
+    teichmullerHom hpow hπ hc hr hs a = algebraMap Wᵇ B (τ a) :=
+  (rfl)
+
 /-- The product of two monomials is `πⁱ [a] * πʲ [b] = πⁱ⁺ʲ [a b]`. -/
 theorem teichmullerMonomial_mul_teichmullerMonomial (i j : ℤ) (a b : A) :
     t i a * t j b = t (i + j) (a * b) := by
@@ -164,6 +182,21 @@ theorem algebraMap_self_pow_mul_teichmullerMonomial (n : ℕ) (i : ℤ) (a : A) 
 theorem intervalRingUniformizer_zpow_mul_teichmullerMonomial (n i : ℤ) (a : A) :
     ((u ^ n : Bˣ) : B) * t i a = t (n + i) a := by
   rw [← teichmullerMonomial_one_right, teichmullerMonomial_mul_teichmullerMonomial, one_mul]
+
+/-- **A fraction of monomials is a monomial**: if `πᵐ [e] z = πⁱ [e a]` and `[e]` can be cancelled
+in `B_[r,s]`, for instance because `e` is a unit of `A`, then `z = πⁱ⁻ᵐ [a]`. -/
+theorem eq_teichmullerMonomial_of_mul_eq {e a : A}
+    (he : IsLeftRegular (algebraMap Wᵇ B (τ e))) {i m : ℕ} {z : B}
+    (hz : algebraMap O B π ^ m * algebraMap Wᵇ B (τ e) * z =
+      algebraMap O B π ^ i * algebraMap Wᵇ B (τ (e * a))) : z = t (i - m) a := by
+  refine (((isPseudoUniformizer_algebraMap_self_intervalRing hpow hπ hc hr hs).isUnit.pow
+    m).isRegular.left.mul he) (hz.trans ?_)
+  beta_reduce
+  rw [← teichmullerMonomial_zero_left, ← teichmullerMonomial_zero_left,
+    algebraMap_self_pow_mul_teichmullerMonomial, algebraMap_self_pow_mul_teichmullerMonomial,
+    teichmullerMonomial_mul_teichmullerMonomial]
+  congr 1
+  ring
 
 /-- For `n : ℕ`, the monomial `πⁿ [a]` is the bounded vector `V ^ n [a ^ (qⁿ)]`. -/
 theorem teichmullerMonomial_natCast (n : ℕ) (a : A) :
@@ -222,6 +255,13 @@ theorem norm_teichmullerMonomial_le_iff (i : ℤ) (a : A) (K : ℝ) :
     ‖teichmullerMonomial hpow hπ hc hr hr i a‖ ≤ K ↔ f a ^ r ≤ c ^ (-i) * K := by
   rw [norm_teichmullerMonomial, max_self, zpow_neg, le_inv_mul_iff₀ (zpow_pos hc.1 i)]
 
+/-- A monomial `πⁱ⁻ᵐ [a]` has norm at most `1` exactly when `cⁱ f(a) ^ r ≤ cᵐ` and
+`cⁱ f(a) ^ s ≤ cᵐ`. -/
+theorem norm_teichmullerMonomial_natCast_sub_le_one_iff (i m : ℕ) (a : A) :
+    ‖t (i - m) a‖ ≤ 1 ↔ c ^ i * f a ^ r ≤ c ^ m ∧ c ^ i * f a ^ s ≤ c ^ m := by
+  rw [norm_teichmullerMonomial, zpow_sub₀ hc.1.ne', zpow_natCast, zpow_natCast, div_mul_eq_mul_div,
+    div_le_one (pow_pos hc.1 m), mul_max_of_nonneg _ _ (pow_pos hc.1 i).le, max_le_iff]
+
 /-- Restriction to a subinterval preserves monomials. -/
 @[simp]
 theorem intervalRingRestrict_teichmullerMonomial {r' s' : ℝ} (h₁ : r ≤ r') (h₁₂ : r' ≤ s')
@@ -230,6 +270,13 @@ theorem intervalRingRestrict_teichmullerMonomial {r' s' : ℝ} (h₁ : r ≤ r')
       teichmullerMonomial hpow hπ hc _ _ i a := by
   rw [teichmullerMonomial_def, map_mul, AlgHom.commutes,
     intervalRingRestrict_intervalRingUniformizer_zpow, teichmullerMonomial_def]
+
+/-- The isomorphism `B_[r,s] ≃ B_[s,r]` preserves monomials. -/
+@[simp]
+theorem intervalRingComm_teichmullerMonomial (i : ℤ) (a : A) :
+    intervalRingComm hpow hπ hc hr hs (t i a) = teichmullerMonomial hpow hπ hc hs hr i a := by
+  rw [teichmullerMonomial_def, map_mul, intervalRingComm_algebraMap,
+    map_intervalRingUniformizer_zpow, teichmullerMonomial_def]
 
 /-- The Frobenius sends `πⁱ [a]` to `πⁱ [a ^ q]`. -/
 @[simp]

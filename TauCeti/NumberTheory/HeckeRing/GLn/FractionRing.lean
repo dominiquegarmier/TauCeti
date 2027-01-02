@@ -11,7 +11,6 @@ public import Mathlib.RingTheory.LocalRing.ResidueField.Defs
 public import Mathlib.RingTheory.Localization.FractionRing
 public import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.InverseTranspose
 public import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.UpperTriangular.Basic
-public import TauCeti.LinearAlgebra.Matrix.GeneralLinearGroup.UpperUnitriangular.Basic
 public import TauCeti.NumberTheory.HeckeRing.Associativity
 
 import Mathlib.Tactic.Group
@@ -62,8 +61,6 @@ finite group `GL_ι(R ⧸ (b c))`, so it has finite index in `GL_ι(R)`, and it 
 * `HeckeRing.GLn.map_det_integralGL`: `det GL_ι(R) = Rˣ` for nonempty `ι`, so that a character
   `μ ∘ det` is trivial on `GL_ι(R)` exactly when `μ` is trivial on `Rˣ`
   (`HeckeRing.GLn.integralGL_le_ker_comp_det_iff`).
-* `HeckeRing.GLn.diagonal_mem_integralGL_of_mul_mem`: the diagonal part of an integral upper
-  triangular matrix is integral.
 * `HeckeRing.GLn.mk_diagonal_comp_perm`: the double coset of a diagonal matrix does not depend on
   the order of its entries.
 * `HeckeRing.GLn.transpose_inv_mul_transpose_mem_integralGL_iff`: transposition swaps left and
@@ -77,6 +74,9 @@ finite group `GL_ι(R ⧸ (b c))`, so it has finite index in `GL_ι(R)`, and it 
 * `HeckeRing.GLn.commensurator_integralGL_eq_top`: the commensurator of `GL_ι(R)` in `GL_ι(K)` is
   the whole group.
 * the `IsHeckeTriple` instance for `(⊤, GL_ι(R))`.
+* `HeckeRing.GLn.commensurator_map_ker_eq_top`: the commensurator of the image in `GL_ι(K)` of a
+  principal congruence subgroup of `GL_ι(R)` is the whole group.
+* `HeckeRing.GLn.isHeckeTriple_map_ker`: the resulting `IsHeckeTriple` instance.
 
 ## References
 
@@ -226,33 +226,6 @@ theorem exists_det_eq_algebraMap_of_mem_integralGL {g : GL ι K} (hg : g ∈ int
   refine ⟨GeneralLinearGroup.det k, ?_⟩
   rw [GeneralLinearGroup.val_det_apply, RingHom.map_det, GeneralLinearGroup.val_map_apply,
     RingHom.mapMatrix_apply]
-
-/-- The diagonal part of an integral upper triangular matrix is integral: for an algebra `K` over a
-commutative ring `R`, if `t * u ∈ GL_m(R)` with `t` diagonal and `u` upper unitriangular, then
-`t ∈ GL_m(R)`. Here `GL_m(R)` is the image in `GL_m(K)`, and `R → K` need not be injective. -/
-theorem diagonal_mem_integralGL_of_mul_mem {m R K : Type*} [Fintype m] [LinearOrder m]
-    [CommRing R] [CommRing K] [Algebra R K] {t : m → Kˣ} {u : GL m K}
-    (hu : u ∈ TauCeti.upperUnitriangularGroup m K)
-    (h : GeneralLinearGroup.diagonal t * u ∈ integralGL R K m) :
-    GeneralLinearGroup.diagonal t ∈ integralGL R K m := by
-  -- It suffices to lift `u`: its entries are those of `t * u`, times the diagonal entries of
-  -- `(t * u)⁻¹`, which are the inverses of those of `t`.
-  refine ((integralGL R K m).mul_mem_cancel_right ?_).1 h
-  obtain ⟨B, hB⟩ := inv_mem h
-  obtain ⟨A, hA⟩ := h
-  have hA_apply (i j : m) : algebraMap R K (A i j) = t i * u i j := by
-    simpa using congr($hA i j)
-  have hB_apply (i : m) : algebraMap R K (B i i) = ((t i)⁻¹ : Kˣ) := by
-    have hu' := TauCeti.UpperUnitriangularGroup.mem_iff.1 (inv_mem hu)
-    rw [_root_.mul_inv_rev, ← map_inv] at hB
-    simpa [-coe_units_inv, -map_inv, hu'.apply_diag] using congr($hB i i)
-  refine ⟨TauCeti.upperUnitriangularOfEntries fun p ↦
-    B p.val.fst p.val.fst * A p.val.fst p.val.snd, ?_⟩
-  rw [← TauCeti.UpperUnitriangularGroup.coe_map]
-  refine congrArg Subtype.val (a₂ := ⟨u, hu⟩) (TauCeti.UpperUnitriangularGroup.ext fun i j hij ↦ ?_)
-  rw [TauCeti.UpperUnitriangularGroup.map_apply, TauCeti.coe_upperUnitriangularOfEntries_apply,
-    TauCeti.unitDiagonalMatrixOfEntries_apply_of_mem _ _ hij.ne hij, map_mul, hA_apply, hB_apply,
-    Units.inv_mul_cancel_left]
 
 /-- When `R → K` is injective, the diagonal entries of an upper triangular matrix in `GL_m(R)` are
 units of `R`. -/
@@ -406,16 +379,12 @@ theorem commensurator_integralGL_eq_top : commensurator (integralGL R K ι) = �
     TauCeti.IsLocalization.exists_matrix_map_eq_smul (nonZeroDivisors R) (↑g⁻¹ : Matrix ι ι K)
   set φ := GeneralLinearGroup.map (n := ι) (algebraMap R K)
   set N := (GeneralLinearGroup.map (n := ι) (Ideal.Quotient.mk (Ideal.span {b * c}))).ker
-  have hφ : Function.Injective φ :=
-    GeneralLinearGroup.map_injective (IsFractionRing.injective R K)
   -- the congruence subgroup of level `b c` has finite index in `GL_ι(R)`
   have : Finite (R ⧸ Ideal.span {b * c}) := Ring.HasFiniteQuotients.finiteQuotient (by
     rw [ne_eq, Ideal.span_singleton_eq_bot]
     exact mul_ne_zero (nonZeroDivisors.ne_zero hb) (nonZeroDivisors.ne_zero hc))
-  have hN : (N.map φ).IsFiniteRelIndex (integralGL R K ι) := by
-    rw [isFiniteRelIndex_iff_relIndex_ne_zero, integralGL, MonoidHom.range_eq_map,
-      relIndex_map_map_of_injective _ _ hφ, relIndex_top_right]
-    exact (finiteIndex_ker _).index_ne_zero
+  have hN : (N.map φ).IsFiniteRelIndex (integralGL R K ι) :=
+    (commensurable_map_range φ N).1
   refine isFiniteRelIndex_of_le_left (integralGL R K ι) (H := N.map φ) ?_
   -- and it lies in `g GL_ι(R) g⁻¹`
   rintro _ ⟨γ, hγ, rfl⟩
@@ -426,6 +395,28 @@ theorem commensurator_integralGL_eq_top : commensurator (integralGL R K ι) = �
 instance instIsHeckeTripleTopIntegralGL :
     IsHeckeTriple (⊤ : Submonoid (GL ι K)) (integralGL R K ι) (integralGL R K ι) :=
   IsHeckeTriple.of_diagonal le_top (by rw [commensurator_integralGL_eq_top]; exact le_top)
+
+/-- If `R` has finite quotients, every element of `GL_ι(K)` commensurates the image of the principal
+congruence subgroup of level `J`. This includes the trivial subgroup, of level `J = ⊥`. -/
+theorem commensurator_map_ker_eq_top {J : Ideal R} :
+    commensurator ((GeneralLinearGroup.map (n := ι) (Ideal.Quotient.mk J)).ker.map
+      (GeneralLinearGroup.map (algebraMap R K))) = ⊤ := by
+  by_cases hJ : J = ⊥
+  · subst hJ
+    rw [(MonoidHom.ker_eq_bot_iff _).2 (GeneralLinearGroup.map_injective
+      (RingHom.injective_iff_ker_eq_bot _ |>.2 Ideal.mk_ker)), Subgroup.map_bot,
+      commensurator_eq_top_iff]
+    exact fun g ↦ ⟨by simp⟩
+  · have : Finite (R ⧸ J) := Ring.HasFiniteQuotients.finiteQuotient hJ
+    rw [(commensurable_map_range _ _).eq, commensurator_integralGL_eq_top]
+
+/-- The images of the principal congruence subgroups define Hecke rings of `GL_ι(K)`. -/
+instance isHeckeTriple_map_ker {J : Ideal R} : IsHeckeTriple (⊤ : Submonoid (GL ι K))
+    ((GeneralLinearGroup.map (n := ι) (Ideal.Quotient.mk J)).ker.map
+      (GeneralLinearGroup.map (algebraMap R K)))
+    ((GeneralLinearGroup.map (n := ι) (Ideal.Quotient.mk J)).ker.map
+      (GeneralLinearGroup.map (algebraMap R K))) :=
+  .of_diagonal le_top commensurator_map_ker_eq_top.ge
 
 end Commensurator
 

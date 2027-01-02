@@ -8,9 +8,9 @@ module
 public import Mathlib.Algebra.Lie.Sl2
 public import TauCeti.Algebra.AlgebraicGroup.DiagonalizableGroup.Cotangent
 public import TauCeti.Algebra.AlgebraicGroup.Tangent.RootSpace
+public import TauCeti.Algebra.Bialgebra.MonoidAlgebra.Equiv
 import TauCeti.Algebra.AlgebraicGroup.Tangent.Lie.Adjoint.BasePoints
 import TauCeti.Algebra.AlgebraicGroup.Tangent.RootSpace.Differential
-import TauCeti.Algebra.Bialgebra.MonoidAlgebra.Equiv
 import TauCeti.Algebra.Lie.Sl2.Basic
 import TauCeti.LinearAlgebra.Eigenspace.JointEigenvector.Basic
 
@@ -47,6 +47,8 @@ character `χ` gives `c χ = β χ`.
 
 * `BialgHom.mem_range_tangentVector_iff`: these vectors form the image of the
   differential of `D(X) → G`.
+* `BialgHom.range_tangentVector_eq_span`: this image is spanned by the vectors given by additive
+  maps to `ℤ`, if `X` is finitely generated and free.
 * `BialgHom.tangentVector_injective`: for a closed subgroup, the vector
   determines the additive map.
 * `BialgHom.dualCotangentMap_tangentVector` and
@@ -107,6 +109,22 @@ theorem mem_range_tangentVector_iff {x : Dual R (Bialgebra.CotangentSpace R H)} 
   simp only [LinearMap.mem_range, (tangentLinearEquiv R X R).symm.surjective.exists,
     ← cotangentLinearEquiv_tangentVector, EmbeddingLike.apply_eq_iff_eq]
 
+/-- The image of the differential of `π : D(X) → G`, in the dual of the cotangent space, is spanned
+by the vectors `tangentVector π y` for additive maps `y : X → ℤ`, if `X` is a finitely generated
+free group. -/
+theorem range_tangentVector_eq_span [Module.Free ℤ X] [Module.Finite ℤ X] :
+    LinearMap.range (tangentVector π) = Submodule.span R
+      (Set.range fun y : Dual ℤ X ↦ tangentVector π (Algebra.linearMap ℤ R ∘ₗ y)) := by
+  refine le_antisymm ?_ (Submodule.span_le.mpr (by rintro _ ⟨y, rfl⟩; exact ⟨_, rfl⟩))
+  rintro _ ⟨c, rfl⟩
+  let b := Free.chooseBasis ℤ X
+  have hc : c = ∑ i, c (b i) • (Algebra.linearMap ℤ R ∘ₗ b.coord i) := b.ext fun j ↦ by
+    simp [Finsupp.single_apply, apply_ite]
+  rw [hc, map_sum]
+  exact Submodule.sum_mem _ fun i _ ↦ by
+    rw [map_smul]
+    exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨b.coord i, rfl⟩)
+
 /-- For a closed subgroup `D(X)` of `G`, the vector `tangentVector π c` of `Lie G` determines the
 additive map `c` of derivatives of the characters. -/
 theorem tangentVector_injective (hπ : Function.Surjective π) :
@@ -138,6 +156,24 @@ theorem tangentVector_mapDomainBialgHom_comp {Y : Type*} [AddCommGroup Y] (f : X
   congr 1
   rw [LinearEquiv.eq_symm_apply, tangentLinearEquiv_derivationComp_mapDomainBialgHom,
     LinearEquiv.apply_symm_apply]
+
+/-- **Reindexing the characters** of `D(X)` along an isomorphism `e : X ≃+ Y` turns the tangent
+vector given by `c` into the one given by `c ∘ e`. This is the case of an isomorphism in
+`BialgHom.tangentVector_mapDomainBialgHom_comp`. -/
+@[simp]
+theorem tangentVector_domCongrBialgEquiv_comp {Y : Type*} [AddCommGroup Y] (e : X ≃+ Y)
+    (c : Y →ₗ[ℤ] R) :
+    tangentVector ((MonoidAlgebra.domCongrBialgEquiv R R
+      (AddEquiv.toMultiplicative e)).toBialgHom.comp π) c =
+        tangentVector π (c ∘ₗ e.toIntLinearEquiv.toLinearMap) := by
+  have he : (AddEquiv.toMultiplicative e).toMonoidHom =
+      AddMonoidHom.toMultiplicative e.toAddMonoidHom := by
+    ext
+    simp
+  have hc : c ∘ₗ e.toAddMonoidHom.toIntLinearMap = c ∘ₗ e.toIntLinearEquiv.toLinearMap := by
+    ext
+    simp
+  rw [MonoidAlgebra.domCongrBialgEquiv_toBialgHom, he, tangentVector_mapDomainBialgHom_comp, hc]
 
 /-- The vectors `tangentVector π c` commute, since `D(X)` is commutative. -/
 @[simp]

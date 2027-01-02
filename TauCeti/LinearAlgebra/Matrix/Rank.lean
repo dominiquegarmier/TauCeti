@@ -352,15 +352,18 @@ theorem linearIndependent_row_of_map {S : Type*} [CommRing R] [IsDomain R]
     (h : LinearIndependent S (A.map f).row) : LinearIndependent R A.row := by
   classical
   refine linearIndependent_iff_linearIndepOn_finset.mpr fun s ↦ ?_
-  let B := A.submatrix (Subtype.val : s → m) id
+  let B := A.submatrix (Subtype.val : ↥(s : Set m) → m) id
+  have hB : B.row = A.row ∘ Subtype.val := by
+    ext i j
+    simp [B]
   have hs : LinearIndependent S (B.map f).row := by
-    have he : (B.map f).row = (A.map f).row ∘ (Subtype.val : s → m) := by
+    have he : (B.map f).row = (A.map f).row ∘ (Subtype.val : ↥(s : Set m) → m) := by
       ext i j
       simp [B]
     rw [he]
     exact h.comp _ Subtype.val_injective
   obtain ⟨e, he⟩ := hs.exists_det_submatrix_ne_zero
-  change LinearIndependent R B.row
+  rw [← linearIndependent_comp_subtype_iff, ← hB]
   exact linearIndependent_row_iff_exists_det_submatrix_ne_zero.2
     ⟨e, det_submatrix_ne_zero_of_map f he⟩
 
@@ -1218,6 +1221,31 @@ theorem isUnit_mul_conjTranspose_self_iff_rank_eq_card [DecidableEq m] (G : Matr
     rank_self_mul_conjTranspose]
 
 end StarOrderedField
+
+section StarOrderedFieldFamilies
+
+variable {R : Type*} [Field R] [PartialOrder R] [StarRing R] [StarOrderedRing R]
+  {m n : Type*} [Finite m] [Fintype n]
+
+/-- The span of a finite family `v` of vectors and the common kernel of the functionals
+`x ↦ v i ⬝ᵥ x` are complementary over a star-ordered field with trivial star, such as `ℝ`. -/
+theorem _root_.TauCeti.isCompl_span_range_iInf_ker_dotProductBilin [TrivialStar R]
+    (v : m → n → R) :
+    IsCompl (Submodule.span R (Set.range v))
+      (⨅ i, LinearMap.ker (dotProductBilin R R (v i))) := by
+  classical
+  have := Fintype.ofFinite m
+  have hker : LinearMap.ker (of v).mulVecLin =
+      ⨅ i, LinearMap.ker (dotProductBilin R R (v i)) := by
+    ext x
+    simp only [LinearMap.mem_ker, Submodule.mem_iInf, mulVecLin_apply,
+      dotProductBilin_apply_apply, funext_iff, mulVec_apply, Pi.zero_apply, row_of]
+  have hrange : LinearMap.range (of v)ᴴ.mulVecLin = Submodule.span R (Set.range v) := by
+    rw [conjTranspose_eq_transpose_of_trivial, range_mulVecLin, col_transpose, row_of]
+  rw [← hker, ← hrange]
+  exact (of v).isCompl_ker_mulVecLin_range_mulVecLin_conjTranspose.symm
+
+end StarOrderedFieldFamilies
 
 /-- The conjugate transpose of a matrix over a field with a star ring structure has the same
 rank. -/

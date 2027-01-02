@@ -15,6 +15,7 @@ public import TauCeti.Topology.Algebra.Group.Profinite.ProP.Basic
 import Mathlib.Topology.Separation.Connected
 import TauCeti.Data.Nat.Cast.Prime
 import TauCeti.Topology.Algebra.ContinuousMonoidHom.Basic
+import TauCeti.Topology.Algebra.Group.OpenSubgroup.Basic
 import TauCeti.Topology.Algebra.Group.OpenSubgroup.FiniteIndex
 import TauCeti.Topology.Algebra.Group.Subgroup
 import TauCeti.Topology.Algebra.Group.Profinite.ProP.Subgroup
@@ -63,6 +64,8 @@ non-discrete totally disconnected topological group admitting a compact open pro
 * `TauCeti.hasUnitProOrder_iff_forall_profiniteOrder_ne_zero`,
   `TauCeti.hasUnitProOrder_iff_forall_dvd_profiniteOrder`: equivalence with every prime dividing
   `TauCeti.profiniteOrder U` casting to a unit of `A`.
+* `TauCeti.HasUnitProOrder.sup`: the join of two subgroups of invertible pro-order, one of which
+  normalizes the other, has invertible pro-order.
 * `TauCeti.hasUnitProOrder_of_algebra`, `IsCompact.hasUnitProOrder_of_algebra`: compact groups and
   compact subgroups have invertible pro-order in characteristic zero.
 * `TauCeti.HasUnitProOrder.of_isOpen`, `TauCeti.HasUnitProOrder.openSubgroup`,
@@ -412,6 +415,30 @@ theorem HasUnitProOrder.of_subgroup_of_isUnit_index {H : Subgroup U} (hH : HasUn
   rw [← (H.map (QuotientGroup.mk' N.toSubgroup)).card_mul_index, Nat.cast_mul]
   exact hcard_img.mul hind_img
 
+/-- If two subgroups `H` and `K` of `U` have invertible pro-order in `A` and `H` normalizes `K`,
+then so does the subgroup `H ⊔ K`. Neither subgroup need be open or compact. -/
+theorem HasUnitProOrder.sup {H K : Subgroup U} (hH : HasUnitProOrder A H)
+    (hK : HasUnitProOrder A K) (hHK : H ≤ Subgroup.normalizer K) :
+    HasUnitProOrder A (H ⊔ K : Subgroup U) := by
+  intro N
+  have hN {L : Subgroup U} (hL : HasUnitProOrder A L) (hle : L ≤ H ⊔ K) :
+      IsUnit (N.toSubgroup.relIndex (L.subgroupOf (H ⊔ K)) : A) := by
+    have h := ((Subgroup.hasUnitProOrder_subgroupOf_iff hle).2 hL).isUnit_index_openNormalSubgroup
+      (N.comap (L.subgroupOf (H ⊔ K)).subtype continuous_subtypeVal)
+    rwa [OpenNormalSubgroup.toSubgroup_comap N _ continuous_subtypeVal] at h
+  have := Subgroup.normal_subgroupOf_sup_of_le_normalizer hHK
+  -- The index of `N` is the product of those of `N` in `N K` and of `N K` in the whole group.
+  have hdvd : (N.toSubgroup ⊔ K.subgroupOf (H ⊔ K)).index ∣
+      N.toSubgroup.relIndex (H.subgroupOf (H ⊔ K)) := by
+    have htop : H.subgroupOf (H ⊔ K) ⊔ (N.toSubgroup ⊔ K.subgroupOf (H ⊔ K)) = ⊤ := by
+      rw [sup_left_comm, (Subgroup.codisjoint_subgroupOf_sup H K).eq_top, sup_top_eq]
+    rw [← Subgroup.relIndex_top_right, ← htop, Subgroup.relIndex_sup_right]
+    exact Subgroup.relIndex_dvd_of_le_left _ le_sup_left
+  rw [← Subgroup.index_eq_card, ← Subgroup.relIndex_mul_index
+    (le_sup_left : N.toSubgroup ≤ N.toSubgroup ⊔ K.subgroupOf (H ⊔ K)),
+    Subgroup.relIndex_sup_left, Nat.cast_mul]
+  exact (hN hK le_sup_right).mul ((hN hH le_sup_left).natCast_of_dvd hdvd)
+
 /-- In a compact group with separately continuous multiplication, invertible pro-order passes to
 every open subgroup, through the open normal core in the ambient group. -/
 theorem HasUnitProOrder.of_isOpen [SeparatelyContinuousMul U] [CompactSpace U]
@@ -419,9 +446,8 @@ theorem HasUnitProOrder.of_isOpen [SeparatelyContinuousMul U] [CompactSpace U]
     HasUnitProOrder A H := by
   intro M
   let M' : Subgroup U := M.toSubgroup.map H.subtype
-  have hM'open : IsOpen (M' : Set U) := by
-    rw [Subgroup.coe_map]
-    exact hH.isOpenMap_subtypeVal _ M.toOpenSubgroup.isOpen
+  have hM'open : IsOpen (M' : Set U) :=
+    Subgroup.isOpen_map_subtype hH M.toOpenSubgroup.isOpen
   have hM'sub : M'.subgroupOf H = M.toSubgroup := by
     rw [Subgroup.subgroupOf, Subgroup.comap_map_eq_self_of_injective Subtype.val_injective]
   have hdvd : Nat.card (H ⧸ M.toSubgroup) ∣ M'.index := by
@@ -847,9 +873,8 @@ theorem _root_.OpenSubgroup.hasCofinalUnitProOrder_iff (U : OpenSubgroup G) :
     have hpre : Subtype.val ⁻¹' s ∈ 𝓝 (1 : U) :=
       continuous_subtypeVal.continuousAt.preimage_mem_nhds hs
     obtain ⟨K', hK'c, hK'u, hK's⟩ := hU (Subtype.val ⁻¹' s) hpre
-    have hKopen : IsOpen ((K'.toSubgroup.map U.toSubgroup.subtype : Subgroup G) : Set G) := by
-      rw [Subgroup.coe_map]
-      exact U.isOpen.isOpenMap_subtypeVal _ K'.isOpen
+    have hKopen : IsOpen ((K'.toSubgroup.map U.toSubgroup.subtype : Subgroup G) : Set G) :=
+      Subgroup.isOpen_map_subtype U.isOpen K'.isOpen
     let K : OpenSubgroup G := ⟨K'.toSubgroup.map U.toSubgroup.subtype, hKopen⟩
     have hcoe : (K : Set G) = Subtype.val '' (K' : Set U) := Subgroup.coe_map _ _
     have hsub : K.toSubgroup.subgroupOf U.toSubgroup = K'.toSubgroup := by

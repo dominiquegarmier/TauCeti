@@ -45,10 +45,15 @@ case.
 * `Representation.IsSmooth ρ`: every vector of `V` has an open stabilizer.
 * `Representation.smoothVectors ρ`: the subrepresentation of vectors with open stabilizer.
 * `Representation.orbitLocallyConstant ρ v`: the orbit map `g ↦ ρ g v` of a vector of a smooth
-  representation, as a locally constant function (`Representation.isLocallyConstant_orbit`).
+  representation, as a locally constant function (`Representation.isLocallyConstant_orbit`); the map
+  `g ↦ ρ g⁻¹ v` is locally constant too (`Representation.isLocallyConstant_orbit_inv`).
 * `Representation.IntertwiningMap.liftSmoothVectors`: unique lift of an intertwining map from a
   smooth representation into `smoothVectors`.
+* `Representation.IntertwiningMap.liftSmoothVectorsEquiv`: this lift as a linear equivalence
+  `Hom_G(V, W) ≃ Hom_G(V, W^∞)` for smooth `V`.
 * `Representation.IntertwiningMap.restrictSmoothVectors`: restriction of an intertwining map to
+  `smoothVectors`.
+* `Representation.Equiv.restrictSmoothVectors`: restriction of an equivalence of representations to
   `smoothVectors`.
 * `Representation.invariantsSmoothVectorsEquiv ρ hU`: for an open subgroup `U`, the
   `U`-invariants of `V^∞` are the `U`-invariants of `V`.
@@ -408,6 +413,18 @@ theorem isLocallyConstant_orbit (v : V) : IsLocallyConstant fun g : G => ρ g v 
   rw [Set.mem_preimage, SetLike.mem_coe, smul_eq_mul, mem_stabilizer] at hy
   rw [← mul_inv_cancel_left x y, map_mul, mul_apply_eq_comp, hy]
 
+/-- The inverted orbit map `g ↦ ρ g⁻¹ v` of a vector of a smooth representation is locally constant.
+Inversion on `G` is not assumed to be continuous. -/
+theorem isLocallyConstant_orbit_inv (v : V) : IsLocallyConstant fun g : G => ρ g⁻¹ v := by
+  -- The fibre at `w` is the fibre at `v` of the orbit map of `w`.
+  refine IsLocallyConstant.iff_isOpen_fiber.2 fun w ↦ ?_
+  have hw : (fun g : G => ρ g⁻¹ v) ⁻¹' {w} = {g | ρ g w = v} := by
+    ext g
+    rw [Set.mem_preimage, Set.mem_singleton_iff, Set.mem_ofPred]
+    exact ⟨fun h ↦ by simp [← h], fun h ↦ by simp [← h]⟩
+  rw [hw]
+  exact (ρ.isLocallyConstant_orbit w).isOpen_fiber v
+
 /-- The orbit map `g ↦ ρ g v` of a vector of a smooth representation, as a locally constant
 function. -/
 def orbitLocallyConstant (v : V) : LocallyConstant G V :=
@@ -630,6 +647,37 @@ theorem IntertwiningMap.liftSmoothVectors_unique [IsSmooth ρ] (f : ρ.Intertwin
   IntertwiningMap.ext <| LinearMap.ext fun v ↦ Subtype.ext <| by
     simpa using congrArg (fun h ↦ h v) hg
 
+section LiftSmoothVectorsEquiv
+
+variable {A V W : Type*} [CommSemiring A] [AddCommMonoid V] [Module A V] [AddCommMonoid W]
+  [Module A W] (ρ : Representation A G V) (σ : Representation A G W) [IsSmooth ρ]
+
+/-- **The universal property of the smooth vectors**: for smooth `V`, the intertwining maps `V → W`
+are the intertwining maps `V → W^∞`. -/
+def IntertwiningMap.liftSmoothVectorsEquiv :
+    ρ.IntertwiningMap σ ≃ₗ[A] ρ.IntertwiningMap σ.smoothVectors.toRepresentation where
+  toFun f := f.liftSmoothVectors
+  invFun f := σ.smoothVectors.subtype.comp f
+  map_add' _ _ := by ext; simp
+  map_smul' _ _ := by ext; simp
+  left_inv f := f.subtype_comp_liftSmoothVectors
+  right_inv f := (liftSmoothVectors_unique _ f rfl).symm
+
+variable {ρ σ}
+
+@[simp]
+theorem IntertwiningMap.liftSmoothVectorsEquiv_apply (f : ρ.IntertwiningMap σ) :
+    liftSmoothVectorsEquiv ρ σ f = f.liftSmoothVectors :=
+  (rfl)
+
+@[simp]
+theorem IntertwiningMap.liftSmoothVectorsEquiv_symm_apply
+    (f : ρ.IntertwiningMap σ.smoothVectors.toRepresentation) :
+    (liftSmoothVectorsEquiv ρ σ).symm f = σ.smoothVectors.subtype.comp f :=
+  (rfl)
+
+end LiftSmoothVectorsEquiv
+
 /-- **Functoriality of smooth vectors:** an intertwining map `f : ρ → σ` restricts to an
 intertwining map `ρ.smoothVectors → σ.smoothVectors`. -/
 def IntertwiningMap.restrictSmoothVectors (f : ρ.IntertwiningMap σ) :
@@ -662,6 +710,48 @@ theorem IntertwiningMap.restrictSmoothVectors_comp {U : Type*} [AddCommMonoid U]
     {τ : Representation A G U} (g : σ.IntertwiningMap τ) (f : ρ.IntertwiningMap σ) :
     (g.comp f).restrictSmoothVectors = g.restrictSmoothVectors.comp f.restrictSmoothVectors :=
   IntertwiningMap.ext <| LinearMap.ext fun _ ↦ Subtype.ext <| by simp
+
+/-- **An equivalence of representations restricts to the smooth vectors.** -/
+def Equiv.restrictSmoothVectors (e : ρ.Equiv σ) :
+    ρ.smoothVectors.toRepresentation.Equiv σ.smoothVectors.toRepresentation :=
+  e.ofSubrepresentations ρ.smoothVectors σ.smoothVectors <| le_antisymm
+    (Submodule.map_le_iff_le_comap.2 fun _ ↦ e.toIntertwiningMap.apply_mem_smoothVectors)
+    fun w hw ↦ ⟨e.symm w, e.symm.toIntertwiningMap.apply_mem_smoothVectors hw,
+      e.apply_symm_apply w⟩
+
+/-- Coercing `e.restrictSmoothVectors v` to the ambient module evaluates `e` on `v`. -/
+@[simp]
+theorem Equiv.coe_restrictSmoothVectors_apply (e : ρ.Equiv σ) (v : ρ.smoothVectors.toSubmodule) :
+    ((e.restrictSmoothVectors v : σ.smoothVectors.toSubmodule) : W) = e v :=
+  e.coe_ofSubrepresentations_apply _ v
+
+/-- The intertwining map underlying the restriction of an equivalence to the smooth vectors is the
+restriction of the underlying intertwining map. -/
+@[simp]
+theorem Equiv.toIntertwiningMap_restrictSmoothVectors (e : ρ.Equiv σ) :
+    e.restrictSmoothVectors.toIntertwiningMap = e.toIntertwiningMap.restrictSmoothVectors :=
+  IntertwiningMap.ext <| LinearMap.ext fun _ ↦ Subtype.ext <| by simp
+
+/-- Restricting to the smooth vectors commutes with inverting an equivalence. -/
+@[simp]
+theorem Equiv.restrictSmoothVectors_symm (e : ρ.Equiv σ) :
+    e.restrictSmoothVectors.symm = e.symm.restrictSmoothVectors :=
+  Equiv.ext <| funext fun w ↦ Subtype.ext <|
+    (e.coe_ofSubrepresentations_symm_apply _ w).trans <| by simp
+
+/-- Restricting the identity equivalence to the smooth vectors yields the identity. -/
+@[simp]
+theorem Equiv.restrictSmoothVectors_refl (ρ : Representation A G V) :
+    (Equiv.refl ρ).restrictSmoothVectors = Equiv.refl _ :=
+  Equiv.ext <| funext fun _ ↦ Subtype.ext <| by simp
+
+/-- Restricting to the smooth vectors commutes with composing equivalences. -/
+@[simp]
+theorem Equiv.restrictSmoothVectors_trans {U : Type*} [AddCommMonoid U] [Module A U]
+    {τ : Representation A G U} (e : ρ.Equiv σ) (e' : σ.Equiv τ) :
+    (e.trans e').restrictSmoothVectors =
+      e.restrictSmoothVectors.trans e'.restrictSmoothVectors :=
+  Equiv.ext <| funext fun _ ↦ Subtype.ext <| by simp
 
 /-- A representation is smooth exactly when every vector is fixed by an open subgroup. -/
 theorem isSmooth_iff_exists_openSubgroup :

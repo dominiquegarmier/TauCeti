@@ -6,7 +6,6 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.Analysis.ExteriorPower.Plucker
-import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import TauCeti.LinearAlgebra.Matrix.Shear
 
 /-!
@@ -50,8 +49,8 @@ theorem iSup_plucker_mul_le (v : AbsoluteValue K ℝ) (hv : IsNonarchimedean v)
   refine Real.iSup_le (fun s ↦ ?_) (Real.iSup_nonneg_of_nonnegHomClass v _)
   let e := Set.powersetCard.ofFinEmbEquiv.symm s
   have hmul : plucker (x * A).row s = (x * A.submatrix id e).det := by
-    rw [plucker_apply]
-    congr 1
+    rw [Matrix.plucker_row_apply, Matrix.submatrix_mul _ _ id id _ Function.bijective_id,
+      Matrix.submatrix_id_id]
   rw [hmul]
   have hcb := det_mul_transpose_eq_sum_plucker_mul x.row (A.submatrix id e).transpose.row
   have hx : Matrix.of x.row = x := by ext; simp only [Matrix.of_apply, Matrix.row_apply]

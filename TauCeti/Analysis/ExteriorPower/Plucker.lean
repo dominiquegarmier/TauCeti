@@ -10,8 +10,6 @@ public import Mathlib.Analysis.InnerProductSpace.PiL2
 public import Mathlib.Analysis.InnerProductSpace.GramMatrix
 public import Mathlib.Algebra.Order.Ring.IsNonarchimedean
 public import Mathlib.LinearAlgebra.Dual.Defs
-import Mathlib.Algebra.Order.AbsoluteValue.Int
-import Mathlib.LinearAlgebra.Matrix.NonsingularInverse
 import TauCeti.Analysis.AbsoluteValue.LinearForms
 import TauCeti.Analysis.InnerProductSpace.Gram.Hadamard
 import TauCeti.Analysis.InnerProductSpace.Gram.Fischer
@@ -271,8 +269,7 @@ theorem exists_pivot_inv_mul_le_one [Finite ι] (v : AbsoluteValue K ℝ)
   let e : Fin p ↪ ι := (powersetCard.ofFinEmbEquiv.symm s).toEmbedding
   let P := x.submatrix id e
   have hP : P.det = plucker x.row s := by
-    rw [plucker_apply]
-    congr 1
+    simp only [P, e, RelEmbedding.coe_toEmbedding, Matrix.plucker_row_apply]
   have hP0 : P.det ≠ 0 := by
     intro hz
     have hpos := v.pos (by simpa using hs₀)
@@ -288,8 +285,7 @@ theorem exists_pivot_inv_mul_le_one [Finite ι] (v : AbsoluteValue K ℝ)
   refine (v.apply_le_iSup_plucker_of_submatrix_eq_one hminor i j).trans ?_
   have hdet (t : powersetCard ι p) :
       plucker (P⁻¹ * x).row t = (P⁻¹).det * plucker x.row t := by
-    rw [plucker_apply, plucker_apply]
-    exact Matrix.det_submatrix_mul_left P⁻¹ x (powersetCard.ofFinEmbEquiv.symm t)
+    rw [Matrix.plucker_row_apply, Matrix.plucker_row_apply, Matrix.det_submatrix_mul_left]
   simp_rw [hdet, map_mul]
   rw [← Real.mul_iSup_of_nonneg (v.nonneg _), ← hs, ← hP,
     ← map_mul, P.det_nonsing_inv_mul_det hunit, map_one]

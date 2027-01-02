@@ -123,6 +123,14 @@ def plucker (x : Fin p → ι → R) (s : powersetCard ι p) : R :=
 theorem plucker_apply (x : Fin p → ι → R) (s : powersetCard ι p) :
     plucker x s = (Matrix.of fun i j ↦ x i (ofFinEmbEquiv.symm s j)).det := (rfl)
 
+/-- The Plücker coordinate of the rows of `A` at `s` is the determinant of the submatrix
+with columns in `s` in increasing order. -/
+theorem _root_.Matrix.plucker_row_apply (A : Matrix (Fin p) ι R) (s : powersetCard ι p) :
+    plucker A.row s = (A.submatrix id (ofFinEmbEquiv.symm s)).det := by
+  rw [plucker_apply]
+  refine congrArg Matrix.det (Matrix.ext fun i j ↦ ?_)
+  simp
+
 /-- A maximal minor on any enumeration of its columns is the Plücker coordinate on its sorted
 range, multiplied by a permutation sign depending only on the enumeration. -/
 theorem _root_.Function.Embedding.exists_perm_forall_det_submatrix_eq_sign_mul_plucker
@@ -137,9 +145,7 @@ theorem _root_.Function.Embedding.exists_perm_forall_det_submatrix_eq_sign_mul_p
   have he : A.submatrix id e = (A.submatrix id t).submatrix id σ := by
     ext i j
     exact congrArg (A i) (congrFun hσ j)
-  have hp : (A.submatrix id t).det = plucker A.row s :=
-    (plucker_apply A.row s).symm
-  rw [he, Matrix.det_permute', hp]
+  rw [he, Matrix.det_permute', Matrix.plucker_row_apply]
 
 /-- The empty family has Plücker coordinate `1`. -/
 @[simp]
@@ -466,7 +472,8 @@ theorem plucker_ne_zero_iff [IsDomain R] (x : Fin p → ι → R) :
   · intro hx
     obtain ⟨s, hs⟩ := Function.ne_iff.1 hx
     refine ⟨(ofFinEmbEquiv.symm s).toEmbedding, ?_⟩
-    rw [plucker_apply] at hs
+    rw [Pi.zero_apply] at hs
+    rw [RelEmbedding.coe_toEmbedding, ← Matrix.plucker_row_apply, Matrix.row_of]
     exact hs
   · rintro ⟨e, he⟩
     obtain ⟨σ, hσ⟩ := e.exists_perm_forall_det_submatrix_eq_sign_mul_plucker (R := R)

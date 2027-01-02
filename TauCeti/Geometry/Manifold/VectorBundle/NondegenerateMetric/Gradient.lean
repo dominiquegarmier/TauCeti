@@ -8,6 +8,7 @@ module
 public import Mathlib.LinearAlgebra.BilinearForm.Orthogonal
 public import TauCeti.Geometry.Manifold.VectorBundle.NondegenerateMetric.Basic
 public import TauCeti.Geometry.Manifold.VectorBundle.NondegenerateMetric.Musical
+public import TauCeti.LinearAlgebra.BilinearForm.CausalCharacter
 public import TauCeti.LinearAlgebra.BilinearForm.Dual.Form
 import TauCeti.Geometry.Manifold.ContMDiff.MFDeriv
 import TauCeti.Geometry.Manifold.MFDeriv.NormedSpace
@@ -29,6 +30,8 @@ dual.
 
 ## Main results
 
+* `TauCeti.Manifold.ContMDiffNondegenerateMetric.apply_gradient`: the flat of the gradient is the
+  differential.
 * `TauCeti.Manifold.ContMDiffNondegenerateMetric.eq_gradient_iff`: the gradient is the only vector
   whose pairing is the differential.
 * `TauCeti.Manifold.ContMDiffNondegenerateMetric.inverse_mvfderiv`: the gradient is the image of the
@@ -42,6 +45,10 @@ dual.
   where the function is `C²`.
 * `TauCeti.Manifold.ContMDiffNondegenerateMetric.continuousAt_gradient`: the gradient of a `C¹`
   function is continuous, whatever the regularity of the metric.
+* `TauCeti.Manifold.ContMDiffNondegenerateMetric.dualForm_eq_apply_sharp_sharp` and
+  `TauCeti.Manifold.ContMDiffNondegenerateMetric.isNull_dualForm_iff_isNull_sharp`: the inverse
+  metric on covectors is the metric on their sharps, so a covector is null exactly when its sharp
+  is.
 * `TauCeti.Manifold.ContMDiffNondegenerateMetric.dualForm_mvfderiv`: the inverse metric on
   differentials is the metric on gradients.
 * `TauCeti.Manifold.ContMDiffNondegenerateMetric.orthogonal_span_gradient_pair`: the orthogonal
@@ -102,6 +109,11 @@ theorem apply_gradient_left (u : M → ℝ) (x : M) (v : TangentSpace I x) :
 theorem apply_gradient_right (u : M → ℝ) (x : M) (v : TangentSpace I x) :
     g x v (g.gradient u x) = mvfderiv I u x v :=
   g.apply_apply_sharp x _ v
+
+/-- The flat of the metric gradient is the differential, `(grad u)^♭ = du`. This is
+`apply_gradient_left` as an equality of covectors. -/
+theorem apply_gradient (u : M → ℝ) (x : M) : g x (g.gradient u x) = mvfderiv I u x :=
+  ContinuousLinearMap.ext (g.apply_gradient_left u x)
 
 /-- The metric gradient is the only vector whose pairing is the differential. -/
 theorem eq_gradient_iff {u : M → ℝ} {x : M} {v : TangentSpace I x} :
@@ -189,13 +201,27 @@ theorem continuousAt_gradient {u : M → ℝ} {x : M} (hu : ContMDiffAt I 𝓘(�
     ContinuousAt (fun x ↦ TotalSpace.mk' E (E := TangentSpace I) x (g.gradient u x)) x :=
   (g.contMDiffAt_gradient (n := 0) bot_le (by simpa using hu)).continuousAt
 
+/-- The inverse metric on two covectors is the metric on their sharps:
+`g⁻¹(ξ, η) = g(ξ^♯, η^♯)`. -/
+theorem dualForm_eq_apply_sharp_sharp (x : M) (ξ η : Module.Dual ℝ (TangentSpace I x)) :
+    (g x).toBilinForm.dualForm (g.nondegenerate x) ξ η = g x (g.sharp x ξ) (g.sharp x η) := by
+  rw [LinearMap.BilinForm.dualForm_apply, ← flat_eq_toDual, flat_symm,
+    ContinuousLinearMap.toBilinForm_apply]
+
+/-- A covector is null for the inverse metric exactly when its sharp is a null vector. -/
+theorem isNull_dualForm_iff_isNull_sharp (x : M) (ξ : Module.Dual ℝ (TangentSpace I x)) :
+    ((g x).toBilinForm.dualForm (g.nondegenerate x)).IsNull ξ ↔
+      (g x).toBilinForm.IsNull (g.sharp x ξ) := by
+  rw [LinearMap.BilinForm.isNull_iff, LinearMap.BilinForm.isNull_iff,
+    dualForm_eq_apply_sharp_sharp, ContinuousLinearMap.toBilinForm_apply, ne_eq, ne_eq,
+    map_eq_zero_iff _ (g.sharp x).injective]
+
 /-- The inverse metric on two differentials is the metric on the two gradients:
 `g⁻¹(du, dw) = g(grad u, grad w)`. -/
 theorem dualForm_mvfderiv (u w : M → ℝ) (x : M) :
     (g x).toBilinForm.dualForm (g.nondegenerate x) (mvfderiv I u x : TangentSpace I x →ₗ[ℝ] ℝ)
       (mvfderiv I w x : TangentSpace I x →ₗ[ℝ] ℝ) = g x (g.gradient u x) (g.gradient w x) := by
-  rw [LinearMap.BilinForm.dualForm_apply, ← flat_eq_toDual, flat_symm, ← gradient_def,
-    ← gradient_def, ContinuousLinearMap.toBilinForm_apply]
+  rw [dualForm_eq_apply_sharp_sharp, ← gradient_def, ← gradient_def]
 
 /-- The orthogonal complement of two gradients is the common kernel of the differentials. -/
 theorem orthogonal_span_gradient_pair (u w : M → ℝ) (x : M) :

@@ -51,7 +51,9 @@ All in the namespace `TauCeti.ClassFieldTheory`:
   the closure of the commutator subgroup.
 * `TauCeti.ClassFieldTheory.absoluteGlobalArtinMap_globalWeilToIdeleClass`,
   `AlgHom.globalArtinMap_globalWeilToIdeleClass`: compatibility with the Artin maps.
-* `AlgHom.globalWeilHomEquiv_normPow_apply`: the quasicharacter of the Hecke character `|·| ^ s`.
+* `AlgHom.globalWeilHomEquiv_normPow_apply`,
+  `TauCeti.ClassFieldTheory.globalWeilHomEquiv_normPow`: the quasicharacter of the Hecke character
+  `|·| ^ s`.
 * `ContinuousMonoidHom.ideleClassCharacter_globalWeilToIdeleClass`,
   `TauCeti.ClassFieldTheory.exists_comp_globalWeilToAbsolute_eq_globalWeilHomEquiv_iff`: the
   quasicharacters that come from the absolute Galois group.
@@ -207,14 +209,13 @@ image of `w` in the absolute Galois group. -/
 @[simp]
 theorem absoluteGlobalArtinMap_globalWeilToIdeleClass (w : GlobalWeilGroup K) :
     absoluteGlobalArtinMap K (globalWeilToIdeleClass K w) =
-      ((absoluteGaloisGroupRestrictEquiv K).symm (globalWeilToAbsolute K w) :
-        Field.absoluteGaloisGroupAbelianization K) := by
+      (globalWeilToAbsoluteGaloisGroup K w : Field.absoluteGaloisGroupAbelianization K) := by
   refine eq_of_forall_decompositionRestrict_eq fun L _ _ _ _ ↦ ?_
   have := NumberField.of_module_finite K L
   rw [decompositionRestrict_absoluteGlobalArtinMap_apply,
     AlgHom.globalArtinMap_globalWeilToIdeleClass, toMul_ofMul,
     decompositionRestrict_mk_eq_restrictNormalHom_separableClosure IsSepClosed.lift,
-    ContinuousMulEquiv.apply_symm_apply]
+    absoluteGaloisGroupRestrictEquiv_globalWeilToAbsoluteGaloisGroup]
 
 /-! ### Quasicharacters -/
 
@@ -279,6 +280,23 @@ theorem _root_.AlgHom.globalWeilHomEquiv_normPow_apply (s : ℂ) (w : GlobalWeil
 
 end Relative
 
+/-- **The Hecke character `|·| ^ s` corresponds to the norm quasicharacter `‖·‖ ^ (-s)`** of `W_K`.
+The sign comes from the normalization of the norm of `W_K`, which is `|c|⁻¹` at an element with
+image `c` in `C_K`. -/
+@[simp]
+theorem globalWeilHomEquiv_normPow (s : ℂ) :
+    globalWeilHomEquiv K ℂˣ (HeckeCharacter.normPow K s) = globalWeilNormPow K (-s) :=
+  ContinuousMonoidHom.ext fun w ↦ by
+    rw [(Algebra.ofId K (SeparableClosure K)).globalWeilHomEquiv_normPow_apply,
+      AlgHom.relativeGlobalWeilNormPow_globalWeilToRelative]
+
+/-- **The Hecke character of the norm quasicharacter**: `‖·‖ ^ s` on `W_K` corresponds to the Hecke
+character `|·| ^ (-s)` of `K`. -/
+@[simp]
+theorem globalWeilHomEquiv_symm_globalWeilNormPow (s : ℂ) :
+    (globalWeilHomEquiv K ℂˣ).symm (globalWeilNormPow K s) = HeckeCharacter.normPow K (-s) := by
+  rw [MulEquiv.symm_apply_eq, globalWeilHomEquiv_normPow, neg_neg]
+
 /-- **Characters of the absolute Galois group on the Weil group.** The idele class character that
 the arithmetic Artin map attaches to a character `χ` of the absolute Galois group takes at the image
 of `w ∈ W_K` in `C_K` the value of `χ` at the image of `w` in the absolute Galois group. -/
@@ -287,7 +305,7 @@ theorem _root_.ContinuousMonoidHom.ideleClassCharacter_globalWeilToIdeleClass {A
     [CommGroup A] [TopologicalSpace A] [T1Space A] (χ : Field.absoluteGaloisGroup K →ₜ* A)
     (w : GlobalWeilGroup K) :
     χ.ideleClassCharacter (globalWeilToIdeleClass K w) =
-      χ ((absoluteGaloisGroupRestrictEquiv K).symm (globalWeilToAbsolute K w)) :=
+      χ (globalWeilToAbsoluteGaloisGroup K w) :=
   χ.ideleClassCharacter_eq_of_mk_eq_absoluteGlobalArtinMap
     (absoluteGlobalArtinMap_globalWeilToIdeleClass w).symm
 
@@ -304,7 +322,8 @@ theorem exists_comp_globalWeilToAbsolute_eq_globalWeilHomEquiv_iff {ψ : HeckeCh
     rw [← hχ]
     exact ContinuousMonoidHom.ext fun w ↦ by simp [e]
   · rintro ⟨χ, rfl⟩
-    exact ⟨χ.comp e.symm.toContinuousMonoidHom, ContinuousMonoidHom.ext fun w ↦ by simp [e]⟩
+    exact ⟨χ.comp e.symm.toContinuousMonoidHom, ContinuousMonoidHom.ext fun w ↦ by
+      simp [e, globalWeilToAbsoluteGaloisGroup_apply]⟩
 
 end Quasicharacter
 

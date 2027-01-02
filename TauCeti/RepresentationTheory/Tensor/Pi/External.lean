@@ -14,6 +14,7 @@ import TauCeti.LinearAlgebra.Matrix.Kronecker.Pi
 import TauCeti.LinearAlgebra.PiTensorProduct.Basic
 import TauCeti.LinearAlgebra.PiTensorProduct.Dual
 import TauCeti.LinearAlgebra.PiTensorProduct.Map
+import TauCeti.RepresentationTheory.Intertwining
 import TauCeti.RepresentationTheory.Irreducible
 import TauCeti.RepresentationTheory.Irreducible.Density
 
@@ -85,6 +86,14 @@ theorem piExternalTensor_apply_tprod (ρ : ∀ i, Representation R (G i) (V i))
       PiTensorProduct.tprod R fun i ↦ ρ i (g i) (v i) := by
   rw [piExternalTensor_apply, PiTensorProduct.map_tprod]
 
+/-- The restriction of an external tensor product along a product of homomorphisms is the external
+tensor product of the restrictions. -/
+@[simp]
+theorem piExternalTensor_comp_piMap {H : ι → Type*} [∀ i, Monoid (H i)]
+    (ρ : ∀ i, Representation R (G i) (V i)) (φ : ∀ i, H i →* G i) :
+    (piExternalTensor ρ).comp (MonoidHom.piMap φ) = piExternalTensor fun i ↦ (ρ i).comp (φ i) :=
+  MonoidHom.ext fun g ↦ by simp [piExternalTensor_apply]
+
 /-- An element of one factor acts on the external tensor product in the corresponding slot. -/
 theorem piExternalTensor_mulSingle [DecidableEq ι] (ρ : ∀ i, Representation R (G i) (V i)) (j : ι)
     (g : G j) :
@@ -152,14 +161,7 @@ noncomputable def Equiv.piExternalTensor {W : ι → Type*} [∀ i, AddCommMonoi
     [∀ i, Module R (W i)] {ρ : ∀ i, Representation R (G i) (V i)}
     {σ : ∀ i, Representation R (G i) (W i)} (e : ∀ i, (ρ i).Equiv (σ i)) :
     (piExternalTensor ρ).Equiv (piExternalTensor σ) :=
-  .mk (PiTensorProduct.congr fun i ↦ (e i).toLinearEquiv) fun g ↦
-    PiTensorProduct.ext <| MultilinearMap.ext fun v ↦ by
-      simp only [LinearMap.compMultilinearMap_apply, LinearMap.comp_apply,
-          LinearEquiv.coe_toLinearMap,
-        piExternalTensor_apply_tprod, PiTensorProduct.congr_tprod]
-      exact congrArg (PiTensorProduct.tprod R)
-        (funext fun i ↦ IntertwiningMap.isIntertwining (ρ i) (σ i)
-          (e i).toIntertwiningMap (g i) (v i))
+  .piTensorProduct fun i ↦ (e i).res (Pi.evalMonoidHom G i)
 
 @[simp]
 theorem Equiv.piExternalTensor_tprod {W : ι → Type*} [∀ i, AddCommMonoid (W i)]
@@ -167,7 +169,8 @@ theorem Equiv.piExternalTensor_tprod {W : ι → Type*} [∀ i, AddCommMonoid (W
     {σ : ∀ i, Representation R (G i) (W i)} (e : ∀ i, (ρ i).Equiv (σ i)) (v : ∀ i, V i) :
     Equiv.piExternalTensor e (PiTensorProduct.tprod R v) =
       PiTensorProduct.tprod R (fun i ↦ e i (v i)) :=
-  PiTensorProduct.congr_tprod _ _
+  (Equiv.piTensorProduct_apply_tprod (fun i ↦ (e i).res (Pi.evalMonoidHom G i)) v).trans <| by
+    simp only [Equiv.res_apply]
 
 end Semiring
 
@@ -288,6 +291,20 @@ theorem isIrreducible_piExternalTensor [Finite ι] [∀ i, FiniteDimensional k (
 section Factors
 
 variable [Finite ι]
+
+/-- The slot map at `j` is injective if the vectors in the other slots are nonzero, for projective
+modules over an integral domain. -/
+theorem piExternalTensorSlot_injective [DecidableEq ι] {R : Type*} [CommRing R] [IsDomain R]
+    {V : ι → Type*} [∀ i, AddCommGroup (V i)] [∀ i, Module R (V i)]
+    [∀ i, Module.Projective R (V i)] (ρ : ∀ i, Representation R (G i) (V i))
+    {v : ∀ i, V i} {j : ι} (hv : ∀ i ≠ j, v i ≠ 0) :
+    Function.Injective (piExternalTensorSlot ρ v j) := by
+  refine (injective_iff_map_eq_zero _).2 fun w hw ↦ ?_
+  rw [piExternalTensorSlot_apply] at hw
+  obtain ⟨i, hi⟩ := PiTensorProduct.tprod_eq_zero_iff.1 hw
+  obtain rfl | hij := eq_or_ne i j
+  · simpa using hi
+  · exact absurd (by simpa [hij] using hi) (hv i hij)
 
 /-- **The irreducible constituents of one factor.** An irreducible representation of `G j` which
 maps nontrivially to the restriction of an external tensor product to `G j` is equivalent to the
