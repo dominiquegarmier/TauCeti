@@ -8,7 +8,9 @@ module
 public import TauCeti.Algebra.Homology.DG.Twisted.DirectLimit.Coefficients
 public import TauCeti.Geometry.Manifold.Morse.DG.Sublevel.Region.Datum.CellChains.DirectMap
 public import TauCeti.Geometry.Manifold.Morse.DG.Sublevel.Region.Datum.DirectMap.DirectLimit
+public import TauCeti.Topology.PathSpace.Moore.OverMap.Iterate
 import TauCeti.Algebra.Category.ModuleCat.FilteredColimits
+import TauCeti.CategoryTheory.Filtered.Interleaving
 
 /-!
 # Direct limits of the DG Morse homology of regions over every commutative ring
@@ -28,6 +30,10 @@ its direct limit, `TauCeti.DGMorseRegionDatum.CellChains.directLimitHomology`, a
 * its functoriality for maps `iₙ : Wₙ → W'ₙ` over `Y` between two sequences, which commute with the
   maps `jₙ` and `j'ₙ` up to homotopy over `Y`, and its invariance under homotopies over `Y` of the
   maps `iₙ`;
+* a criterion for the maps `iₙ` to induce an isomorphism, when they are not homotopy equivalences:
+  the two sequences have the same direct limit if they are interleaved over `Y`, that is, if every
+  `W'ₙ` maps back to a later region `Wₙ₊ₘ`, inversely to the maps `iₙ` up to homotopy and up to the
+  maps of the sequences;
 * its independence of the data `Dₙ` and of the cell chains `Γₙ`, for a fixed sequence of regions and
   maps over `Y`: this is the case where the maps `iₙ` are identities.
 
@@ -39,6 +45,10 @@ homotopies over `Y` is the direct limit of this file for the maps `jₙ` they de
 chains (`TauCeti.DGMorseRegionDatum.CellChains.directSystemLimitIso`). The maps from the regions to
 the direct limit of the continuation system, and its universal property, are in
 `TauCeti.Geometry.Manifold.Morse.DG.Sublevel.Region.Datum.DirectMap.DirectLimit`.
+
+For the coefficients in the DG local system of a map `p : Z → Y`, the direct limit is compared with
+the homology of `Z` in
+`TauCeti.Geometry.Manifold.Morse.DG.Sublevel.Region.Datum.CellChains.DirectLimit.Fibration`.
 
 The main example is the free loop space of a closed Riemannian manifold, with the regions of closed
 broken geodesics of bounded energy, in
@@ -54,6 +64,8 @@ In the namespace `TauCeti.DGMorseRegionDatum.CellChains`:
 * `directLimitHomologyDesc`, `directLimitHomologyDescApp`: the maps out of it induced by compatible
   maps out of the DG Morse homologies of the regions, naturally in the DG local system and at one DG
   local system.
+* `directLimitHomologyCocone`, `isColimitDirectLimitHomologyCocone`: the direct limit at one DG
+  local system, as a colimit cocone.
 * `directLimitHomologyMap`: the map induced by maps over `Y` between the regions of two sequences.
 * `directLimitHomologyIso`: the isomorphism between the direct limits for two choices of data.
 * `directSystemLimitIso`: over a ring whose only unit is `1`, the isomorphism with the direct limit
@@ -70,6 +82,7 @@ In the same namespace:
 * `isIso_directLimitHomology_map`: invariance under quasi-isomorphisms of DG local systems.
 * `directLimitHomologyMap_id`, `directLimitHomologyMap_comp`: functoriality.
 * `directLimitHomologyMap_eq_of_homotopic`: homotopic maps over `Y` induce the same map.
+* `isIso_directLimitHomologyMap_of_interleaving`: interleaved sequences have the same direct limit.
 * `directLimitHomologyIso_hom`, `directLimitHomologyIso_inv`: the isomorphisms for different choices
   of data are maps induced by the identities.
 * `directLimitHomologyIso_refl`, `directLimitHomologyIso_symm`, `directLimitHomologyIso_trans`:
@@ -128,6 +141,28 @@ theorem directHomologySequence_map_succ (n : ℕ) :
     (directHomologySequence.{uM} Γ h j q).map (homOfLE n.le_succ) =
       (Γ n).directHomologyMap (Γ (n + 1)) (h (n + 1)) (j n) q :=
   Functor.ofSequence_map_homOfLE_succ _ n
+
+/-- The maps of the sequence of DG Morse homologies between arbitrary regions are the direct maps in
+homology of the iterates of the maps `j n`. -/
+theorem directHomologySequence_map_homOfLE_add (n m : ℕ) :
+    (directHomologySequence.{uM} Γ h j q).map (homOfLE (n.le_add_right m)) =
+      (Γ n).directHomologyMap (Γ (n + m)) (h (n + m)) (.iterate j n m) q := by
+  induction m with
+  | zero =>
+    rw [MooreOverMap.iterate_zero]
+    -- Here `n + 0` is `n` by definition, and `homOfLE _ : n ⟶ n` is the identity since morphisms of
+    -- `ℕ` are unique, so the left-hand side is the map of the sequence at `𝟙 n`.
+    exact ((directHomologySequence.{uM} Γ h j q).map_id n).trans
+      (directHomologyMap_id (Γ n) (h n) q).symm
+  | succ m ih =>
+    rw [MooreOverMap.iterate_succ]
+    -- The maps of the sequence compose, and so do the direct maps. The objects of the sequence are
+    -- written as in `directHomologySequence_obj`, so the steps are matched by unification.
+    have hcomp := directHomologyMap_comp.{uM} (Γ₀ := Γ n) (Γ₁ := Γ (n + m)) (Γ₂ := Γ (n + m + 1))
+      (h (n + m)) (h (n + m + 1)) (.iterate j n m) (j (n + m)) q
+    rw [← ih, ← directHomologySequence_map_succ Γ h j q (n + m)] at hcomp
+    exact ((directHomologySequence.{uM} Γ h j q).map_comp (homOfLE (n.le_add_right m))
+      (homOfLE (n + m).le_succ)).trans hcomp
 
 /-- **The direct limit of the DG Morse homologies of a sequence of regions**, in cohomological
 degree `q`, along the direct maps in homology, as a functor of the DG local system. -/
@@ -236,12 +271,38 @@ theorem directLimitHomology_obj_hom_ext {g g' : (directLimitHomology Γ h j q).o
       (toDirectLimitHomology Γ h j q n).app 𝓕 ≫ g') : g = g' :=
   colimit_obj_ext H
 
+variable (Γ h j q 𝓕) in
+/-- The cocone of the maps from the regions to the direct limit at a DG local system `𝓕`. It is
+exposed so that its apex is the direct limit in the types of the maps out of it. -/
+@[expose] def directLimitHomologyCocone :
+    Cocone (directHomologySequence Γ h j q ⋙ (evaluation _ _).obj 𝓕) where
+  pt := (directLimitHomology Γ h j q).obj 𝓕
+  ι.app n := (toDirectLimitHomology Γ h j q n).app 𝓕
+  -- The component at `𝓕` of `directHomologySequence_map_comp_toDirectLimitHomology`, as `f` is
+  -- `homOfLE f.le`.
+  ι.naturality _ _ f :=
+    (NatTrans.congr_app (directHomologySequence_map_comp_toDirectLimitHomology Γ h j q f.le)
+      𝓕).trans (Category.comp_id _).symm
+
+@[simp]
+theorem directLimitHomologyCocone_ι_app (n : ℕ) :
+    (directLimitHomologyCocone Γ h j q 𝓕).ι.app n = (toDirectLimitHomology Γ h j q n).app 𝓕 :=
+  (rfl)
+
+variable (Γ h j q 𝓕) in
+/-- **The direct limit at a DG local system** `𝓕` is the colimit of the DG Morse homologies of the
+regions with coefficients in `𝓕`. -/
+def isColimitDirectLimitHomologyCocone : IsColimit (directLimitHomologyCocone Γ h j q 𝓕) :=
+  -- Within this module, `directLimitHomology` and `toDirectLimitHomology` unfold to the colimit
+  -- and its maps, so the cocone is the image of the colimit cocone under evaluation at `𝓕`.
+  isColimitOfPreserves ((evaluation _ _).obj 𝓕)
+    (colimit.isColimit (directHomologySequence.{uM} Γ h j q))
+
 /-- **Every class of the direct limit comes from a region of the sequence.** -/
 theorem exists_toDirectLimitHomology_app_eq (x : (directLimitHomology Γ h j q).obj 𝓕) :
     ∃ n y, (toDirectLimitHomology Γ h j q n).app 𝓕 y = x :=
-  (isColimitOfPreserves ((evaluation _ _).obj 𝓕)
-    (colimit.isColimit (directHomologySequence.{uM} Γ h j q))).exists_ι_apply_eq_of_cocone_objs
-      IsFilteredOrEmpty.cocone_objs x
+  (isColimitDirectLimitHomologyCocone Γ h j q 𝓕).exists_ι_apply_eq_of_cocone_objs
+    IsFilteredOrEmpty.cocone_objs x
 
 /-- **A class of a region vanishes in the direct limit** exactly when it vanishes at a later region,
 under the map of the sequence. -/
@@ -249,8 +310,7 @@ theorem toDirectLimitHomology_app_eq_zero_iff {n : ℕ}
     (y : ((D n).complexFunctor.obj 𝓕).homology q) :
     (toDirectLimitHomology Γ h j q n).app 𝓕 y = 0 ↔ ∃ m, ∃ hnm : n ≤ m,
       ((directHomologySequence Γ h j q).map (homOfLE hnm)).app 𝓕 y = 0 :=
-  (isColimitOfPreserves ((evaluation _ _).obj 𝓕) (colimit.isColimit
-    (directHomologySequence.{uM} Γ h j q))).ι_apply_eq_zero_iff_of_isDirectedOrder y
+  (isColimitDirectLimitHomologyCocone Γ h j q 𝓕).ι_apply_eq_zero_iff_of_isDirectedOrder y
 
 /-- **Invariance under quasi-isomorphisms**: a quasi-isomorphism of DG local systems on `Y` induces
 an isomorphism of the direct limits. -/
@@ -349,6 +409,43 @@ theorem directLimitHomologyMap_eq_of_homotopic {i i' : ∀ n, MooreOverMap (φ n
   directLimitHomology_hom_ext fun n ↦ by
     rw [toDirectLimitHomology_comp_map, toDirectLimitHomology_comp_map,
       directHomologyMap_eq_of_homotopic _ (H n)]
+
+/-- **Interleaved sequences of regions have the same direct limit.** Let `i n : W n → W' n` be maps
+over `Y` between the regions of two sequences, which commute with the maps of the sequences up to
+homotopy. Suppose that for every `n` there is a map `s` over `Y` from `W' n` back to a later region
+`W (n + m)`, such that both composites of `s` with the maps `i` are homotopic over `Y` to the
+iterates of the maps of the sequences. Then the maps `i n` induce an isomorphism of the direct
+limits. The maps `s` for different `n` need not be compatible. -/
+theorem isIso_directLimitHomologyMap_of_interleaving (i : ∀ n, MooreOverMap (φ n) (φ' n))
+    (hi : ∀ n, ((i (n + 1)).comp (j n)).Homotopic ((j' n).comp (i n)))
+    (H : ∀ n, ∃ m, ∃ s : MooreOverMap (φ' n) (φ (n + m)),
+      (s.comp (i n)).Homotopic (.iterate j n m) ∧
+        ((i (n + m)).comp s).Homotopic (.iterate j' n m)) (q : ℤ) :
+    IsIso (directLimitHomologyMap.{uM} Γ Γ' h h' i hi q) := by
+  -- The direct maps of the `i n` form a morphism of sequences. Its source and target at `n` are
+  -- written as in `directHomologySequence_obj`.
+  let α : directHomologySequence.{uM} Γ h j q ⟶ directHomologySequence Γ' h' j' q :=
+    NatTrans.ofSequence (fun n ↦ (Γ n).directHomologyMap (Γ' n) (h' n) (i n) q) fun n ↦ by
+      rw [directHomologySequence_map_succ, directHomologySequence_map_succ]
+      exact (directHomologyMap_comp (h (n + 1)) (h' (n + 1)) (j n) (i (n + 1)) q).trans
+        ((directHomologyMap_eq_of_homotopic _ (hi n) q).trans
+          (directHomologyMap_comp (h' n) (h' (n + 1)) (i n) (j' n) q).symm)
+  -- The component of `α` at `n` is the direct map of `i n`.
+  have hα (n : ℕ) : α.app n = (Γ n).directHomologyMap (Γ' n) (h' n) (i n) q :=
+    NatTrans.ofSequence_app ..
+  -- By definition, `toDirectLimitHomology` at `n` is the map `colimit.ι` of the sequence.
+  refine (colimit.isColimit (directHomologySequence.{uM} Γ h j q)).isIso_of_interleaving
+    (colimit.isColimit (directHomologySequence.{uM} Γ' h' j' q)) α _
+    (fun n ↦ by rw [hα]; exact toDirectLimitHomology_comp_map Γ Γ' h h' i hi q n) fun n ↦ ?_
+  obtain ⟨m, s, hs, hs'⟩ := H n
+  refine ⟨n + m, homOfLE (n.le_add_right m),
+    (Γ' n).directHomologyMap (Γ (n + m)) (h (n + m)) s q, ?_, ?_⟩
+  · rw [directHomologySequence_map_homOfLE_add, hα]
+    exact (directHomologyMap_comp (h' n) (h (n + m)) (i n) s q).trans
+      (directHomologyMap_eq_of_homotopic _ hs q)
+  · rw [directHomologySequence_map_homOfLE_add, hα]
+    exact (directHomologyMap_comp (h (n + m)) (h' (n + m)) s (i (n + m)) q).trans
+      (directHomologyMap_eq_of_homotopic _ hs' q)
 
 end Map
 

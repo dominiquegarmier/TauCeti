@@ -67,8 +67,15 @@ standard lattice it is `TauCeti.ProjectiveLattice.HasQuotientTypeLE`.
   position to the standard lattice form one orbit of `GLₙ(B)`.
 * `TauCeti.ProjectiveLattice.HasRelativePosition.eq_scalar_smul`: lattices in a constant relative
   position `(m, …, m)` differ by the scalar `ξ ^ m`.
+* `TauCeti.ProjectiveLattice.HasRelativePosition.abs_apply_le_of_isBoundedBy`: if `ξ` is not a
+  unit in `B`, then lattices bounded by `ξ ^ N` and `ξ ^ N'` are in relative positions with entries
+  between `-(N + N')` and `N + N'`.
 * `TauCeti.ProjectiveLattice.HasRelativePosition.exists_det_eq`: the determinants of the two
   frames differ by a unit times `ξ ^ ∑ᵢ aᵢ`.
+* `HasRelativePosition.nonempty_relQuotient_equiv_pi_quotient_pow_maximalIdeal` and
+  `HasRelativePosition.length_relQuotient`, in the namespace `TauCeti.ProjectiveLattice`: over a
+  discrete valuation ring, the quotient of two lattices in relative position `a ≥ 0`, and its length
+  `∑ᵢ aᵢ`.
 * `TauCeti.ProjectiveLattice.HasRelativePosition.minorSpan_le_span_singleton_zpow`: a bound on the
   minors of a lattice in relative position `a` to the standard lattice.
 * `TauCeti.ProjectiveLattice.HasRelativePosition.baseChange`,
@@ -393,6 +400,25 @@ theorem HasRelativePosition.ge_iff_nonneg (ha : HasRelativePosition hξ a Λ Λ'
   obtain ⟨g, rfl, rfl⟩ := ha
   rw [ProjectiveLattice.smul_le_smul_iff, ← diagonal_zero hξ, diagonal_le_diagonal_iff hξB]
 
+/-- **Relative positions of bounded lattices are bounded.** Suppose that `ξ` is not a unit in `B`.
+If `Λ` is bounded by `ξ ^ N` and `Λ'` by `ξ ^ N'`, then the entries of their relative position have
+absolute value at most `N + N'`. -/
+theorem HasRelativePosition.abs_apply_le_of_isBoundedBy (h : HasRelativePosition hξ a Λ Λ')
+    (hξB : ¬IsUnit ξ) {N N' : ℕ} (hN : Λ.IsBoundedBy (ξ ^ N)) (hN' : Λ'.IsBoundedBy (ξ ^ N'))
+    (i : n) : |a i| ≤ N + N' := by
+  have key {a : n → ℤ} {Λ Λ' : ProjectiveLattice B K (n → K)} {N N' : ℕ}
+      (h : HasRelativePosition hξ a Λ Λ') (hN : Λ.IsBoundedBy (ξ ^ N))
+      (hN' : Λ'.IsBoundedBy (ξ ^ N')) : 0 ≤ a i + (N + N' : ℕ) := by
+    refine ((hasRelativePosition_scalar_smul_iff _).2 h).ge_iff_nonneg hξB |>.1 ?_ i
+    refine (scalar_smul_le_iff _ hξ).2 fun v hv ↦ ?_
+    rw [pow_add, mul_smul]
+    exact (isBoundedBy_iff.1 hN).1 _ ((isBoundedBy_iff.1 hN').2 v hv)
+  have h₁ := key h hN hN'
+  have h₂ := key h.symm hN' hN
+  rw [Pi.neg_apply] at h₂
+  rw [abs_le]
+  omega
+
 /-- If the bound has nonnegative entries, the second lattice is contained in the first. -/
 theorem HasRelativePositionLE.ge (h : HasRelativePositionLE hξ μ Λ Λ') (hμ : 0 ≤ μ) : Λ' ≤ Λ := by
   obtain ⟨_, ⟨g, rfl, rfl⟩, haμ⟩ := h
@@ -649,10 +675,19 @@ theorem hasRelativePosition_iff_forall_not_hasRelativePositionLE (hϖ : Irreduci
 
 /-- Over a discrete valuation ring with maximal ideal `𝔪`, if `Λ` and `Λ'` are in a natural relative
 position `a`, then `Λ ⧸ Λ'` is `∏ᵢ R ⧸ 𝔪 ^ aᵢ`. -/
-private theorem HasRelativePosition.nonempty_relQuotient_equiv_maximalIdeal {a : ι → ℕ}
+theorem HasRelativePosition.nonempty_relQuotient_equiv_pi_quotient_pow_maximalIdeal {a : ι → ℕ}
     (h : HasRelativePosition hξ (fun i ↦ (a i : ℤ)) Λ Λ') (hϖ : Irreducible ϖ) :
     Nonempty (RelQuotient Λ Λ' ≃ₗ[R] ∀ i, R ⧸ IsLocalRing.maximalIdeal R ^ a i) :=
   h.nonempty_relQuotient_equiv.map fun e ↦ e.trans (hϖ.piQuotientSpanPowEquiv a)
+
+/-- Over a discrete valuation ring, if `Λ` and `Λ'` are in a natural relative position `a`, then
+`Λ ⧸ Λ'` has length `∑ᵢ aᵢ`. -/
+theorem HasRelativePosition.length_relQuotient {a : ι → ℕ}
+    (h : HasRelativePosition hξ (fun i ↦ (a i : ℤ)) Λ Λ') (hϖ : Irreducible ϖ) :
+    Module.length R (RelQuotient Λ Λ') = (∑ i, a i : ℕ) := by
+  obtain ⟨e⟩ := h.nonempty_relQuotient_equiv_pi_quotient_pow_maximalIdeal hϖ
+  rw [e.length_eq]
+  exact IsDiscreteValuationRing.length_pi_quotient_pow_maximalIdeal a
 
 /-- **Bounded relative position and the quotient.** Over a discrete valuation ring with maximal
 ideal `𝔪`, let `Λ' ⊆ Λ` with `Λ ⧸ Λ' ≅ ∏ₗ R ⧸ 𝔪 ^ νₗ`. For natural `μ`, the lattices are in
@@ -665,7 +700,7 @@ theorem hasRelativePositionLE_natCast_iff_sum_min_le (hϖ : Irreducible ϖ) (hΛ
       ∑ i, μ i = ∑ l, ν l ∧ ∀ k, ∑ i, min k (μ i) ≤ ∑ l, min k (ν l) := by
   obtain ⟨a, ha⟩ := exists_hasRelativePosition hξ Λ Λ' hϖ
   lift a to ι → ℕ using (ha.ge_iff_nonneg hϖ.not_isUnit).mp hΛ
-  obtain ⟨e'⟩ := ha.nonempty_relQuotient_equiv_maximalIdeal hϖ
+  obtain ⟨e'⟩ := ha.nonempty_relQuotient_equiv_pi_quotient_pow_maximalIdeal hϖ
   -- Both `f` and `e'` decompose `Λ ⧸ Λ'`, and the condition on the truncated sums depends only on
   -- this module: it says that a Demazure filtration of type `μ` exists. So `a` may replace `ν`.
   rw [ha.hasRelativePositionLE_iff_majorizes hϖ,
@@ -687,7 +722,7 @@ theorem hasRelativePosition_standard_natCast_iff (hϖ : Irreducible ϖ) {μ : ι
     HasRelativePosition hξ (fun i ↦ (μ i : ℤ)) (standard R K ι) Λ ↔ Λ.HasQuotientType μ := by
   refine ⟨fun h ↦ hasQuotientType_iff.mpr
     ⟨h.hasRelativePositionLE.ge fun _ ↦ Int.natCast_nonneg _,
-      h.nonempty_relQuotient_equiv_maximalIdeal hϖ⟩, fun h ↦ ?_⟩
+      h.nonempty_relQuotient_equiv_pi_quotient_pow_maximalIdeal hϖ⟩, fun h ↦ ?_⟩
   -- The position `a` is majorized by `μ`, and the quotient shows that it also majorizes `μ`.
   obtain ⟨a, ha, haμ⟩ :=
     (hasRelativePositionLE_standard_natCast_iff (hξ := hξ) hϖ).mpr h.hasQuotientTypeLE

@@ -23,10 +23,11 @@ separable closure `kˢ`, and `1 → N(kˢ) → G(kˢ) → Q(kˢ) → 1` is a sho
 groups with a continuous action of the absolute Galois group. The fixed points are the rational
 points, so there is an exact sequence of pointed sets
 
-`G(k) → Q(k) → H¹(k, N) → H¹(k, G)`.
+`G(k) → Q(k) → H¹(k, N) → H¹(k, G) → H¹(k, Q)`.
 
 In particular, if `H¹(k, N)` is trivial then `G(k) → Q(k)` is surjective; this holds without the
-assumption that `G` is of finite type. The groups `Q`, `G` and `N` need not be commutative, and `Q`
+assumption that `G` is of finite type. Exactness at `H¹(k, G)` only needs the Galois action on
+`G(kˢ)` to be continuous. The groups `Q`, `G` and `N` need not be commutative, and `Q`
 and `G` need not be smooth.
 
 ## Main definitions
@@ -35,6 +36,8 @@ and `G` need not be smooth.
 
 ## Main results
 
+* `TauCeti.CommHopfAlgCat.IsShortExact.mulExact_galoisPoints`: exactness of `N(L) → G(L) → Q(L)` for
+  any value algebra `L`.
 * `TauCeti.CommHopfAlgCat.IsShortExact.isGroupExtension_galoisPoints`: exactness on the points over
   a separably closed field.
 * `TauCeti.CommHopfAlgCat.IsShortExact.connecting_eq_connecting_iff`: the fibres of the connecting
@@ -43,6 +46,10 @@ and `G` need not be smooth.
   rational point of `G` exactly when its image under the connecting map is trivial.
 * `TauCeti.CommHopfAlgCat.IsShortExact.galoisH1Map_eq_one_iff`: a class in `H¹(k, N)` becomes
   trivial in `H¹(k, G)` exactly when it is the image of a rational point of `Q`.
+* `TauCeti.CommHopfAlgCat.IsShortExact.galoisH1Map_eq_one_iff_mem_range`: a class in `H¹(k, G)`
+  becomes trivial in `H¹(k, Q)` exactly when it comes from `H¹(k, N)`.
+* `TauCeti.CommHopfAlgCat.IsShortExact.subsingleton_galoisH1`: if `H¹(k, N)` and `H¹(k, Q)` are
+  trivial, then so is `H¹(k, G)`.
 * `TauCeti.CommHopfAlgCat.IsShortExact.mapDomain_surjective_of_subsingleton_galoisH1_baseChange`:
   surjectivity on points over a field `F` over `k` for which `H¹(F, N)` is trivial.
 
@@ -60,6 +67,18 @@ namespace TauCeti.CommHopfAlgCat.IsShortExact
 
 universe u v w
 
+/-- **Left exactness on points.** For a short exact sequence `1 → N → G → Q → 1` of affine groups
+and any value algebra `L`, the sequence `N(L) → G(L) → Q(L)` is exact. -/
+theorem mulExact_galoisPoints {k : Type u} [CommRing k] {Q G N : _root_.CommHopfAlgCat.{v} k}
+    {p : Q ⟶ G} {i : G ⟶ N} (h : IsShortExact p i) (L : Type w) [CommRing L] [Algebra k L] :
+    Function.MulExact (GaloisPoints.map L i.hom) (GaloisPoints.map L p.hom) := fun x ↦ by
+  obtain ⟨x, rfl⟩ := (GaloisPoints.equiv k G L).surjective x
+  have hx : BialgHom.mapDomain p.hom x = 1 ↔ ∃ n, BialgHom.mapDomain i.hom n = x :=
+    SetLike.ext_iff.1 (h.ker_mapPointsFunctor_app_eq_range (CommAlgCat.of k L)) x
+  rw [GaloisPoints.map_equiv, EmbeddingLike.map_eq_one_iff, hx, Set.mem_range,
+    (GaloisPoints.equiv k N L).surjective.exists]
+  simp only [GaloisPoints.map_equiv, EmbeddingLike.apply_eq_iff_eq]
+
 /-- **Exactness on separably closed points.** A short exact sequence `1 → N → G → Q → 1` of affine
 groups with `N` smooth gives a short exact sequence of discrete groups of points over a separably
 closed field, equivariant for the automorphisms of that field. -/
@@ -73,13 +92,7 @@ theorem isGroupExtension_galoisPoints {k : Type u} [CommRing k]
   isEmbedding := GaloisPoints.isEmbedding_map_of_surjective h.surjective
   surjective := GaloisPoints.map_surjective_of_smooth L p h.faithfullyFlat
     (h.smooth_iff_algebraSmooth.2 inferInstance)
-  mulExact x := by
-    obtain ⟨x, rfl⟩ := (GaloisPoints.equiv k G L).surjective x
-    have hx : BialgHom.mapDomain p.hom x = 1 ↔ ∃ n, BialgHom.mapDomain i.hom n = x :=
-      SetLike.ext_iff.1 (h.ker_mapPointsFunctor_app_eq_range (CommAlgCat.of k L)) x
-    rw [GaloisPoints.map_equiv, EmbeddingLike.map_eq_one_iff, hx, Set.mem_range,
-      (GaloisPoints.equiv k N L).surjective.exists]
-    simp only [GaloisPoints.map_equiv, EmbeddingLike.apply_eq_iff_eq]
+  mulExact := h.mulExact_galoisPoints L
 
 variable {k : Type u} [Field k] {Q G N : _root_.CommHopfAlgCat.{v} k} {p : Q ⟶ G} {i : G ⟶ N}
   (h : IsShortExact p i) [Algebra.Smooth k N]
@@ -149,6 +162,26 @@ theorem galoisH1Map_eq_one_iff {c : GaloisH1 k N} :
     hE.connecting).symm c
 
 end Connecting
+
+include h in
+/-- **Exactness at `H¹(k, G)`**: if the Galois action on `G(kˢ)` is continuous, for instance if `G`
+is of finite type, a class in `H¹(k, G)` becomes trivial in `H¹(k, Q)` exactly when it comes from
+`H¹(k, N)`. -/
+theorem galoisH1Map_eq_one_iff_mem_range
+    [ContinuousSMul (AbsoluteGaloisGroup k) (GaloisPoints k G (SeparableClosure k))]
+    {c : GaloisH1 k G} :
+    GaloisH1.map p.hom c = 1 ↔ c ∈ Set.range (GaloisH1.map i.hom) := by
+  rw [GaloisH1.map_def, GaloisH1.map_def]
+  exact (h.isGroupExtension_galoisPoints (SeparableClosure k)).map_eq_one_iff_mem_range_map
+
+include h in
+/-- **Triviality of `H¹` passes to extensions**: if `H¹(k, N)` and `H¹(k, Q)` are trivial and the
+Galois action on `G(kˢ)` is continuous, for instance if `G` is of finite type, then `H¹(k, G)` is
+trivial. -/
+theorem subsingleton_galoisH1
+    [ContinuousSMul (AbsoluteGaloisGroup k) (GaloisPoints k G (SeparableClosure k))]
+    [Subsingleton (GaloisH1 k N)] [Subsingleton (GaloisH1 k Q)] : Subsingleton (GaloisH1 k G) :=
+  (h.isGroupExtension_galoisPoints (SeparableClosure k)).subsingleton_nonabelianH1
 
 include h in
 /-- If `H¹(k, N)` is trivial, every rational point of `Q` lifts to a rational point of `G`. The

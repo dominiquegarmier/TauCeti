@@ -7,6 +7,7 @@ module
 
 public import TauCeti.Algebra.AlgebraicGroup.GeneralLinear.HopfIdealPoints.Functor
 import TauCeti.Algebra.Algebra.Hom
+import TauCeti.Algebra.Group.Subgroup.Ker
 
 /-!
 # Presented matrix points over the integers
@@ -152,6 +153,27 @@ theorem map_mem_iff_of_injective (P : IntegralPointsPresentation n I A)
     ← P.property, f.toIntAlgHom_toRingHom] at h
   obtain ⟨g', hg', h⟩ := h
   exact Matrix.GeneralLinearGroup.map_injective hf h ▸ hg'
+
+/-- **Reduction kernels are traces of those of `GLₙ`.** Let `f : A →+* B` be injective and
+`q : A →+* C` arbitrary, for instance the reduction modulo an ideal. The image over `B` of the
+kernel of `q` on presented points consists of the presented points over `B` whose matrix is the
+image of a matrix in the kernel of `q` on `GLₙ(A)`. -/
+theorem map_ker_map_eq_comap (P : IntegralPointsPresentation n I A)
+    (Q : IntegralPointsPresentation n I B) (S : IntegralPointsPresentation n I C) {f : A →+* B}
+    (hf : Function.Injective f) (q : A →+* C) :
+    (P.map S q).ker.map (P.map Q f) =
+      ((Matrix.GeneralLinearGroup.map (n := Fin n) q).ker.map
+        (Matrix.GeneralLinearGroup.map f)).comap Q.val.subtype := by
+  have hker (k : P.val) : k ∈ (P.map S q).ker ↔
+      (k : Matrix.GeneralLinearGroup (Fin n) A) ∈ (Matrix.GeneralLinearGroup.map q).ker := by
+    rw [MonoidHom.mem_ker, MonoidHom.mem_ker, ← P.coe_map S, OneMemClass.coe_eq_one]
+  ext g
+  refine ⟨?_, ?_⟩
+  · rintro ⟨k, hk, rfl⟩
+    exact ⟨k, (hker k).mp hk, (P.coe_map Q f k).symm⟩
+  · rintro ⟨k, hk, hkg⟩
+    have hkP : k ∈ P.val := (P.map_mem_iff_of_injective Q hf).mp (hkg ▸ g.property)
+    exact ⟨⟨k, hkP⟩, (hker _).mpr hk, Subtype.ext ((P.coe_map Q f _).trans hkg)⟩
 
 /-- An equivalence of value rings induces an equivalence of presented point groups. -/
 def mapEquiv (P : IntegralPointsPresentation n I A) (Q : IntegralPointsPresentation n I B)
@@ -304,6 +326,20 @@ theorem mulEquiv_toConv_comp {B : CommAlgCat.{w} ℤ} (P : IntegralPointsPresent
   rw [coe_map, coe_mulEquiv_apply, coe_mulEquiv_apply,
     ← coe_hopfIdealPointsSubgroupMulEquiv_apply, ← coe_hopfIdealPointsSubgroupMulEquiv_apply]
   exact hopfIdealPointsSubgroupMulEquiv_comp n I φ f
+
+/-- The image of the presented points over `A` in those over `B` is the image of the points of the
+quotient coordinate algebra, read as matrices. -/
+theorem range_map {A : Type v} {B : Type w} [CommRing A] [CommRing B] [Algebra ℤ A] [Algebra ℤ B]
+    (P : IntegralPointsPresentation n I A) (Q : IntegralPointsPresentation n I B) (φ : A →ₐ[ℤ] B) :
+    (P.map Q φ.toRingHom).range =
+      (AlgHom.mapValue (H := CommHopfAlgCat.quotient (coordinateHopfAlgebra ℤ n) I) φ).range.map
+        (Q.mulEquiv (A := CommAlgCat.of ℤ B)).toMonoidHom := by
+  rw [← MonoidHom.range_comp,
+    ← MonoidHom.range_comp_of_surjective _ (P.mulEquiv (A := CommAlgCat.of ℤ A)).toMonoidHom
+      (MulEquiv.surjective _)]
+  refine congrArg MonoidHom.range (MonoidHom.ext fun q ↦ ?_)
+  rw [MonoidHom.comp_apply, MonoidHom.comp_apply, AlgHom.mapValue_apply]
+  exact (P.mulEquiv_toConv_comp (A := CommAlgCat.of ℤ A) (B := CommAlgCat.of ℤ B) Q φ q.ofConv).symm
 
 /-- The generic matrix, read in the quotient coordinate algebra and evaluated at a quotient point,
 is the matrix of that point. -/

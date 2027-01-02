@@ -6,12 +6,17 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Analysis.Distribution.FourierMultiplier
+public import Mathlib.Analysis.Distribution.Support
 public import TauCeti.Analysis.Calculus.BumpFunction.LittlewoodPaley.DyadicPartition
-import TauCeti.Analysis.Distribution.SchwartzSpace.DyadicPartition
-import TauCeti.Analysis.Distribution.SchwartzSpace.DyadicSymbol
+public import TauCeti.Analysis.Fourier.L2Multiplier.Basic
+import TauCeti.Analysis.Distribution.SchwartzSpace.Dilation
+import TauCeti.Analysis.Distribution.SchwartzSpace.Dyadic.Partition
+import TauCeti.Analysis.Distribution.SchwartzSpace.Dyadic.Symbol
 import TauCeti.Analysis.Distribution.SchwartzSpace.KernelMoment
 import TauCeti.Analysis.Distribution.TemperedDistribution.Convolution
+import TauCeti.Analysis.Distribution.TemperedDistribution.DilatedSymbol
 import TauCeti.Analysis.Distribution.TemperedDistribution.FourierMultiplier
+import TauCeti.Analysis.Distribution.TemperedDistribution.FourierMultiplier.Lp
 import TauCeti.Analysis.Distribution.TemperedDistribution.Lp
 import TauCeti.Analysis.SpecialFunctions.JapaneseBracket.Deriv
 import TauCeti.Analysis.SpecificLimits.DyadicSum
@@ -28,6 +33,8 @@ which their use in function spaces rests, for every `1 ≤ p ≤ ∞`.
 * The blocks of a dyadic family are bounded on `Lᵖ`, uniformly in `j` and `p`, because the
   convolution kernels `𝓕⁻ ψⱼ` have uniformly bounded `L¹` norms. In the same way, a Fourier
   multiplier `g(D)` of order `m` satisfies `‖g(D) ψⱼ(D) f‖_p ≤ C 2^{jm} ‖f‖_p`.
+* The blocks are therefore bounded operators on `Lᵖ`. On `Lᵖ ∩ L²` they agree with the `L²` Fourier
+  multipliers with symbols `ψⱼ`.
 * The commutator of a block with multiplication by a Lipschitz function `f` gains one derivative:
   `‖ψⱼ(D) (f h) - f ψⱼ(D) h‖_p ≤ C 2^{-j} Lip(f) ‖h‖_p`, because the first moments of the kernels
   `𝓕⁻ ψⱼ` are `O(2^{-j})`. For a multiplier `g(D)` of order `m`, the commutator of `g(D) ψⱼ(D)` is
@@ -54,8 +61,20 @@ case of `ContDiffBump.isDyadicPartition_inhomogeneousLittlewoodPaley`.
 * `TauCeti.IsDyadicFamily.exists_eLpNorm_fourierMultiplierCLM_fourierMultiplierCLM_smul_sub_smul_le`
   and `TauCeti.IsDyadicFamily.exists_eLpNorm_fourierMultiplierCLM_smul_sub_smul_le`: the
   commutators of `g(D) ψⱼ(D)` and of `ψⱼ(D)` with a Lipschitz function.
+* `TauCeti.IsDyadicFamily.blockLp`: the blocks as bounded operators on `Lᵖ`, with
+  `TauCeti.IsDyadicFamily.exists_norm_blockLp_le`, their uniform bound,
+  `TauCeti.IsDyadicFamily.blockLp_toLp`, their action on Schwartz functions,
+  `TauCeti.IsDyadicFamily.blockLp_mem_closure_range_toLp`, their action on the `Lᵖ` closure of the
+  Schwartz functions, and `TauCeti.IsDyadicFamily.blockLp_ae_eq_fourierMultiplierCLM`, their
+  agreement with the `L²` Fourier multipliers on `Lᵖ ∩ L²`. They are the case `σ = ψⱼ` of
+  `SchwartzMap.fourierMultiplierLp`.
 * `TauCeti.IsDyadicFamily.exists_fourierMultiplierCLM_fourierMultiplierCLM_eq_zero`: distant blocks
   of two dyadic families annihilate each other.
+* `TauCeti.IsDyadicFamily.exists_fourierMultiplierCLM_eq_add_and_norm_le`: up to an `Lᵖ` function
+  of norm `O(t ^ M)`, a block with spectrum in the ball of radius `R` has its spectrum in the
+  smaller ball of radius `R / (1 + t)`, uniformly in the block.
+* `TauCeti.IsDyadicPartition.exists_fourierMultiplierCLM_sum_range_eq`: the partial sums of a
+  dyadic partition do not change the blocks of lower index.
 * `TauCeti.IsDyadicPartition.hasSum_fourierMultiplierCLM`: every tempered distribution is the sum of
   its blocks.
 * `TauCeti.IsDyadicPartition.exists_fourierMultiplierCLM_eq_sum_Ico`: the blocks of a dyadic family
@@ -73,7 +92,7 @@ case of `ContDiffBump.isDyadicPartition_inhomogeneousLittlewoodPaley`.
 
 public section
 
-open FourierTransform MeasureTheory Module TemperedDistribution
+open Distribution FourierTransform MeasureTheory Metric Module TemperedDistribution
 open scoped ContDiff ENNReal NNReal SchwartzMap
 
 namespace TauCeti
@@ -82,6 +101,14 @@ variable {E F : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] [FiniteD
   {ψ ψ' : ℕ → E → ℝ}
 
 namespace IsDyadicFamily
+
+/-- The `j`-th piece of a dyadic family as a Schwartz function. -/
+private noncomputable def toSchwartzMap (hψ : IsDyadicFamily ψ) (j : ℕ) : 𝓢(E, ℂ) :=
+  (hψ.exists_schwartzMap_coe_eq j).choose
+
+private theorem coe_toSchwartzMap (hψ : IsDyadicFamily ψ) (j : ℕ) :
+    ⇑(hψ.toSchwartzMap j) = fun ξ ↦ (ψ j ξ : ℂ) :=
+  (hψ.exists_schwartzMap_coe_eq j).choose_spec
 
 variable [MeasurableSpace E] [BorelSpace E]
 
@@ -179,9 +206,9 @@ theorem exists_fourierMultiplierCLM_eq_and_norm_le [CompleteSpace F] (hψ : IsDy
         fourierMultiplierCLM F (fun ξ ↦ (ψ j ξ : ℂ)) (f : 𝓢'(E, F)) = g ∧ ‖g‖ ≤ C * ‖f‖ := by
   obtain ⟨C, hC⟩ := hψ.exists_integral_norm_fourierInv_le
   refine ⟨C, fun {p} _ j f ↦ ?_⟩
-  obtain ⟨σ, hσ⟩ := hψ.exists_schwartzMap_coe_eq j
-  obtain ⟨g, hg, hgf⟩ := TemperedDistribution.exists_fourierMultiplierCLM_eq_and_norm_le σ f
-  rw [hσ] at hg hgf
+  obtain ⟨g, hg, hgf⟩ :=
+    TemperedDistribution.exists_fourierMultiplierCLM_eq_and_norm_le (hψ.toSchwartzMap j) f
+  rw [coe_toSchwartzMap] at hg hgf
   exact ⟨g, hg, hgf.trans (mul_le_mul_of_nonneg_right (hC j) (norm_nonneg f))⟩
 
 /-- **The commutator of a multiplier of order `m` on the blocks of a dyadic family with a Lipschitz
@@ -248,6 +275,64 @@ theorem exists_eLpNorm_fourierMultiplierCLM_smul_sub_smul_le [CompleteSpace F]
     ENNReal.ofReal_inv_of_pos (by positivity), ENNReal.ofReal_pow zero_le_two, ENNReal.ofReal_ofNat,
     ENNReal.ofNNReal_toNNReal]
 
+variable (F) in
+/-- The blocks of a dyadic family on `Lᵖ`, `1 ≤ p ≤ ∞`: the bounded operator `f ↦ ψⱼ(D) f` on
+`Lᵖ(E, F)`. It is `SchwartzMap.fourierMultiplierLp` for the symbol `ψⱼ`. -/
+noncomputable def blockLp [CompleteSpace F] (hψ : IsDyadicFamily ψ) (p : ℝ≥0∞) [Fact (1 ≤ p)]
+    (j : ℕ) : Lp F p (volume : Measure E) →L[ℂ] Lp F p (volume : Measure E) :=
+  (hψ.toSchwartzMap j).fourierMultiplierLp F p
+
+/-- The tempered distribution of `hψ.blockLp F p j f` is `ψⱼ(D) f`. -/
+@[simp]
+theorem toTemperedDistribution_blockLp [CompleteSpace F] (hψ : IsDyadicFamily ψ) {p : ℝ≥0∞}
+    [Fact (1 ≤ p)] (j : ℕ) (f : Lp F p (volume : Measure E)) :
+    (hψ.blockLp F p j f : 𝓢'(E, F)) =
+      fourierMultiplierCLM F (fun ξ ↦ (ψ j ξ : ℂ)) (f : 𝓢'(E, F)) := by
+  rw [blockLp, SchwartzMap.toTemperedDistribution_fourierMultiplierLp, coe_toSchwartzMap]
+
+/-- The block `hψ.blockLp F p j f` is the `Lᵖ` function that represents `ψⱼ(D) f`. -/
+theorem blockLp_eq_iff [CompleteSpace F] (hψ : IsDyadicFamily ψ) {p : ℝ≥0∞} [Fact (1 ≤ p)] {j : ℕ}
+    {f g : Lp F p (volume : Measure E)} : hψ.blockLp F p j f = g ↔
+      fourierMultiplierCLM F (fun ξ ↦ (ψ j ξ : ℂ)) (f : 𝓢'(E, F)) = g := by
+  rw [blockLp, SchwartzMap.fourierMultiplierLp_eq_iff, coe_toSchwartzMap]
+
+variable (F) in
+/-- The blocks of a dyadic family are bounded operators on `Lᵖ`, uniformly in `j` and
+`1 ≤ p ≤ ∞`. -/
+theorem exists_norm_blockLp_le [CompleteSpace F] (hψ : IsDyadicFamily ψ) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ (p : ℝ≥0∞) [Fact (1 ≤ p)] (j : ℕ), ‖hψ.blockLp F p j‖ ≤ C := by
+  obtain ⟨C, hC⟩ := hψ.exists_integral_norm_fourierInv_le
+  have h (p : ℝ≥0∞) [Fact (1 ≤ p)] (j : ℕ) : ‖hψ.blockLp F p j‖ ≤ C :=
+    (SchwartzMap.norm_fourierMultiplierLp_le F p _).trans (by rw [coe_toSchwartzMap]; exact hC j)
+  exact ⟨C, (norm_nonneg _).trans (h 1 0), h⟩
+
+/-- On Schwartz functions, the block `ψⱼ(D)` on `Lᵖ` is the Fourier multiplier with symbol `ψⱼ` on
+Schwartz space. -/
+@[simp]
+theorem blockLp_toLp [CompleteSpace F] (hψ : IsDyadicFamily ψ) {p : ℝ≥0∞} [Fact (1 ≤ p)] (j : ℕ)
+    (g : 𝓢(E, F)) : hψ.blockLp F p j (g.toLp p) =
+      (SchwartzMap.fourierMultiplierCLM F (fun ξ ↦ (ψ j ξ : ℂ)) g).toLp p := by
+  rw [blockLp, SchwartzMap.fourierMultiplierLp_toLp, coe_toSchwartzMap]
+
+/-- **The blocks of a dyadic family preserve the `Lᵖ` closure of the Schwartz functions.** -/
+theorem blockLp_mem_closure_range_toLp [CompleteSpace F] (hψ : IsDyadicFamily ψ) {p : ℝ≥0∞}
+    [Fact (1 ≤ p)] (j : ℕ) {f : Lp F p (volume : Measure E)}
+    (hf : f ∈ closure (Set.range fun g : 𝓢(E, F) ↦ g.toLp p)) :
+    hψ.blockLp F p j f ∈ closure (Set.range fun g : 𝓢(E, F) ↦ g.toLp p) :=
+  SchwartzMap.fourierMultiplierLp_mem_closure_range_toLp _ hf
+
+/-- **The `Lᵖ` and the `L²` blocks of a dyadic family agree.** If `f ∈ Lᵖ` and `f' ∈ L²` are almost
+everywhere equal, then the block `ψⱼ(D) f` in `Lᵖ` is almost everywhere equal to the `L²` Fourier
+multiplier with symbol `ψⱼ` applied to `f'`. The symbol enters as any element of `L^∞` almost
+everywhere equal to `ψⱼ`. -/
+theorem blockLp_ae_eq_fourierMultiplierCLM {H : Type*} [NormedAddCommGroup H]
+    [InnerProductSpace ℂ H] [CompleteSpace H] (hψ : IsDyadicFamily ψ) {p : ℝ≥0∞} [Fact (1 ≤ p)]
+    (j : ℕ) {m : Lp ℂ ∞ (volume : Measure E)} (hm : m =ᵐ[volume] fun ξ ↦ (ψ j ξ : ℂ))
+    {f : Lp H p (volume : Measure E)} {f' : Lp H 2 (volume : Measure E)} (hf : f =ᵐ[volume] f') :
+    hψ.blockLp H p j f =ᵐ[volume] Lp.fourierMultiplierCLM H m f' :=
+  SchwartzMap.fourierMultiplierLp_ae_eq_fourierMultiplierCLM
+    (by rwa [coe_toSchwartzMap]) hf
+
 /-- **Distant blocks of two dyadic families annihilate each other:** there is `L` with
 `ψ'ₖ(D) ψⱼ(D) u = 0` for every tempered distribution `u` when `|j - k| ≥ L`. -/
 theorem exists_fourierMultiplierCLM_fourierMultiplierCLM_eq_zero (hψ : IsDyadicFamily ψ)
@@ -261,6 +346,42 @@ theorem exists_fourierMultiplierCLM_fourierMultiplierCLM_eq_zero (hψ : IsDyadic
     funext fun ξ ↦ by rw [Pi.mul_apply, ← Complex.ofReal_mul, hL j k hjk.symm, Complex.ofReal_zero]
   rw [fourierMultiplierCLM_fourierMultiplierCLM_apply (hψ.hasTemperateGrowth_ofReal j)
     (hψ'.hasTemperateGrowth_ofReal k), h0, fourierMultiplierCLM_const, zero_smul, zero_apply]
+
+/-- **The blocks of a dyadic family near the edge of their spectrum.** Let `M` be a natural number.
+There is `C ≥ 0`, depending only on `ψ` and `M`, with the following property. Let `1 ≤ p ≤ ∞`,
+`f ∈ Lᵖ` and `0 < t ≤ 1 / 2`, and let `ψⱼ` vanish outside the closed ball of radius `R`. Then the
+block `ψⱼ(D) f` is a sum `g + h` of two `Lᵖ` functions, where `‖g‖_p ≤ C t ^ M ‖f‖_p` and the
+Fourier transform of `h` vanishes outside the smaller closed ball of radius `R / (1 + t)`. -/
+theorem exists_fourierMultiplierCLM_eq_add_and_norm_le [CompleteSpace F] (hψ : IsDyadicFamily ψ)
+    (M : ℕ) :
+    ∃ C : ℝ, 0 ≤ C ∧ ∀ {p : ℝ≥0∞} [Fact (1 ≤ p)] (j : ℕ) {R : ℝ},
+      (∀ ξ, ψ j ξ ≠ 0 → ‖ξ‖ ≤ R) → ∀ (f : Lp F p (volume : Measure E)) (t : ℝ), 0 < t →
+      t ≤ 1 / 2 → ∃ g h : Lp F p (volume : Measure E),
+        fourierMultiplierCLM F (fun ξ ↦ (ψ j ξ : ℂ)) (f : 𝓢'(E, F)) =
+          ((g + h : Lp F p (volume : Measure E)) : 𝓢'(E, F)) ∧
+        ‖g‖ ≤ C * t ^ M * ‖f‖ ∧
+        IsVanishingOn (𝓕 (h : 𝓢'(E, F)) : 𝓢'(E, F)) (closedBall 0 (R / (1 + t)))ᶜ := by
+  obtain ⟨C, s, hC, hsplit⟩ :=
+    TemperedDistribution.exists_fourierMultiplierCLM_dilate_eq_add_and_norm_le (E := E) (F := F) M
+  obtain ⟨B, hB, hBs⟩ := hψ.exists_sup_seminorm_dilate_le s
+  refine ⟨C * B, by positivity, fun {p} _ j {R} hR f t ht ht' ↦ ?_⟩
+  obtain ⟨σ, hσ⟩ := hψ.exists_schwartzMap_coe_eq j
+  have h2 : (2 : ℝ) ^ j ≠ 0 := pow_ne_zero j two_ne_zero
+  have h2p : (0 : ℝ) < 2 ^ j := by positivity
+  -- Split the rescaled piece `ψⱼ (2^j ·)`, whose Schwartz seminorms are bounded in `j`.
+  obtain ⟨g, h, hgh, hg, hh⟩ := hsplit (σ.dilate h2) (R := R / 2 ^ j) (fun ξ hξ ↦ by
+    rw [Function.mem_support, SchwartzMap.dilate_apply, hσ, Complex.ofReal_ne_zero] at hξ
+    have := hR _ hξ
+    rw [norm_smul, Real.norm_of_nonneg h2p.le] at this
+    exact mem_closedBall_zero_iff.2 ((le_div_iff₀' h2p).2 this)) h2p f t ht ht'
+  refine ⟨g, h, ?_, hg.trans ?_, ?_⟩
+  · have hsym : (fun ξ ↦ (ψ j ξ : ℂ)) = ⇑((σ.dilate h2).dilate (inv_ne_zero h2p.ne')) := by
+      ext ξ
+      simp [h2, hσ]
+    rw [hsym, hgh]
+  · gcongr
+    exact hBs j σ hσ
+  · rwa [show (2 : ℝ) ^ j * (R / 2 ^ j / (1 + t)) = R / (1 + t) by field_simp] at hh
 
 end IsDyadicFamily
 
@@ -279,6 +400,34 @@ theorem hasSum_fourierMultiplierCLM (hψ : IsDyadicPartition ψ) (u : 𝓢'(E, F
   refine h.congr fun t ↦ ?_
   simp [_root_.sum_apply, fourierMultiplierCLM_apply_apply, ← SchwartzMap.smulLeftCLM_ofReal ℂ
     (hψ.hasTemperateGrowth _)]
+
+/-- **The partial sums of a dyadic partition absorb the blocks of low index.** Let `ψ'` be a dyadic
+partition and `ψ` a dyadic family. There is `L` such that, for `k + L ≤ n`, the block `ψₖ(D) u` is
+unchanged if `u` is replaced by the partial sum `∑_{i < n} ψ'ᵢ(D) u`, and is equal to its own
+partial sum `∑_{i < n} ψ'ᵢ(D) ψₖ(D) u`. -/
+theorem exists_fourierMultiplierCLM_sum_range_eq (hψ' : IsDyadicPartition ψ')
+    (hψ : IsDyadicFamily ψ) :
+    ∃ L : ℕ, ∀ k n : ℕ, k + L ≤ n → ∀ u : 𝓢'(E, F),
+      fourierMultiplierCLM F (fun ξ ↦ (ψ k ξ : ℂ))
+        (∑ i ∈ Finset.range n, fourierMultiplierCLM F (fun ξ ↦ (ψ' i ξ : ℂ)) u) =
+        fourierMultiplierCLM F (fun ξ ↦ (ψ k ξ : ℂ)) u ∧
+      ∑ i ∈ Finset.range n, fourierMultiplierCLM F (fun ξ ↦ (ψ' i ξ : ℂ))
+        (fourierMultiplierCLM F (fun ξ ↦ (ψ k ξ : ℂ)) u) =
+        fourierMultiplierCLM F (fun ξ ↦ (ψ k ξ : ℂ)) u := by
+  obtain ⟨L, hL⟩ :=
+    hψ.exists_fourierMultiplierCLM_fourierMultiplierCLM_eq_zero (F := F) hψ'.toIsDyadicFamily
+  -- The partial sum absorbs the block `ψₖ(D) u`; the first equality follows by commuting.
+  have habs (k n : ℕ) (hkn : k + L ≤ n) (u : 𝓢'(E, F)) :
+      ∑ i ∈ Finset.range n, fourierMultiplierCLM F (fun ξ ↦ (ψ' i ξ : ℂ))
+        (fourierMultiplierCLM F (fun ξ ↦ (ψ k ξ : ℂ)) u) =
+        fourierMultiplierCLM F (fun ξ ↦ (ψ k ξ : ℂ)) u := by
+    refine (hasSum_sum_of_ne_finset_zero fun i hi ↦ hL k i ?_ u).unique
+      (hψ'.hasSum_fourierMultiplierCLM _)
+    rw [Finset.mem_range] at hi
+    omega
+  refine ⟨L, fun k n hkn u ↦ ⟨?_, habs k n hkn u⟩⟩
+  rw [map_sum, ← habs k n hkn u]
+  exact Finset.sum_congr rfl fun i _ ↦ fourierMultiplierCLM_fourierMultiplierCLM_comm _ _ u
 
 /-- **The blocks of a dyadic partition and of a dyadic family interact only at nearby indices:**
 there is `L` with `ψ'ⱼ(D) u = ∑_{j - L ≤ k < j + L} ψ'ⱼ(D) ψₖ(D) u` for every `j` and every tempered

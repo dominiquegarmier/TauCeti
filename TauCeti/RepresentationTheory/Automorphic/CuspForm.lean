@@ -225,6 +225,13 @@ theorem rightTranslate_mk_mem_cuspForms {H : GroupHeight (G × D)}
   rightTranslate_mk_mem_cuspForms_of_mem_normalizer hf (Subgroup.le_normalizer k.property) t
     (H.hasModerateGrowth_self_comp_mul_right _)
 
+/-- Right translation by an element `t` of `D` preserves the space of cusp forms, if the translate
+of the height by `t` has moderate growth in the height. -/
+theorem finiteRightTranslate_mem_cuspForms {t : D}
+    (ht : HasModerateGrowth height fun x ↦ height (x * (1, t))) (hf : f ∈ cuspForms I Γ K N h) :
+    finiteRightTranslate I G D t f ∈ cuspForms I Γ K N h := by
+  simpa using rightTranslate_mem_cuspForms (h' := h) hf (1, t) ht
+
 /-- If the right translates of the height by `y` and `y⁻¹` have moderate growth in the height, right
 translation by `y` carries the cusp forms for `K` onto the cusp forms for `y.1 K y.1⁻¹`. -/
 theorem map_rightTranslate_cuspForms {y : G × D}
@@ -267,10 +274,7 @@ theorem mem_cuspFormsSubrepresentation :
 /-- The action of `D` on the space of cusp forms is smooth: every cusp form has an open level. -/
 instance isSmooth_cuspFormsSubrepresentation :
     Representation.IsSmooth ((cuspFormsSubrepresentation I Γ K N h hy).toRepresentation.comp
-      (MonoidHom.inr (Subgroup.normalizer (K : Set G)) D)) := by
-  refine Representation.IsSmooth.of_injective (σ := finiteRightTranslate I G D)
-    ⟨(cuspFormsSubrepresentation I Γ K N h hy).toSubmodule.subtype, fun t ↦
-      LinearMap.ext fun v ↦ ?_⟩ (Submodule.injective_subtype _)
-  simp [Subrepresentation.coe_toRepresentation_apply, ← rightTranslate_one_mk]
+      (MonoidHom.inr (Subgroup.normalizer (K : Set G)) D)) :=
+  isSmooth_toRepresentation_comp_inr _
 
 end TauCeti.adelicSmoothFunctions

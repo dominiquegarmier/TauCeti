@@ -67,6 +67,7 @@ the centralizer of `E_∞(A)`, and with it the center of `GL_∞(A)`, is trivial
 
 * `TauCeti.stabilizeGL_apply`, `TauCeti.coe_stabilizeGL_apply`: block and entry formulas for a
   stabilized matrix.
+* `TauCeti.stabilizeGL_diagonal`: stabilization extends a diagonal matrix by entries `1`.
 * `TauCeti.coe_stabilizeGL_mem_unitary`: stabilization preserves unitary matrices.
 * `Function.Embedding.extendGL_castLEEmb`: stabilization is extension by the identity along the
   inclusion `Fin m ↪ Fin n` of the first `m` indices.
@@ -235,6 +236,16 @@ theorem stabilizeGL_transvectionUnit {m n : ℕ} (h : m ≤ n) {i j : Fin m} (hi
   rw [← Function.Embedding.extendGL_castLEEmb, Function.Embedding.extendGL_transvectionUnit]
   simp only [Fin.castLEEmb_apply]
 
+/-- Stabilization extends a diagonal matrix by entries `1`. -/
+theorem stabilizeGL_diagonal {m n : ℕ} (h : m ≤ n) (t : Fin m → Aˣ) :
+    stabilizeGL A h (GeneralLinearGroup.diagonal t) =
+      GeneralLinearGroup.diagonal fun i : Fin n ↦ if hi : (i : ℕ) < m then t ⟨i, hi⟩ else 1 := by
+  ext a b
+  rw [coe_stabilizeGL_apply, GeneralLinearGroup.coe_diagonal_apply]
+  rcases eq_or_ne a b with rfl | hab
+  · by_cases ha : (a : ℕ) < m <;> simp [ha]
+  · simp [hab, Fin.val_ne_of_ne hab]
+
 /-- Stabilization `u ↦ u ⊕ 1` does not change the determinant of an invertible matrix over a
 commutative ring. -/
 @[simp]
@@ -266,6 +277,10 @@ variable (A) in
 def of (n : ℕ) : GL (Fin n) A →* StableGeneralLinearGroup A :=
   DirectLimit.Monoid.of _ (fun _ _ h ↦ stabilizeGL A h) n
 
+variable (A) in
+/-- The canonical homomorphisms are the canonical maps into the direct limit. -/
+theorem of_def (n : ℕ) : of A n = DirectLimit.Monoid.of _ (fun _ _ h ↦ stabilizeGL A h) n := (rfl)
+
 /-- The canonical homomorphism sends `u` to its class in the direct limit. -/
 private theorem of_apply (n : ℕ) (u : GL (Fin n) A) : of A n u = ⟦⟨n, u⟩⟧ :=
   DirectLimit.Monoid.of_apply (G := fun n : ℕ ↦ GL (Fin n) A) (f := fun _ _ h ↦ stabilizeGL A h) n u
@@ -282,9 +297,9 @@ theorem of_comp_stabilizeGL {m n : ℕ} (h : m ≤ n) : (of A n).comp (stabilize
 
 /-- The canonical homomorphisms are injective. -/
 theorem of_injective (n : ℕ) : Function.Injective (of A n) := by
-  intro u v huv
-  rw [of_apply, of_apply] at huv
-  exact DirectLimit.mk_injective _ (fun _ _ h ↦ stabilizeGL_injective h) n huv
+  rw [of_def]
+  exact DirectLimit.Monoid.of_injective (f := fun _ _ h ↦ stabilizeGL A h)
+    (fun _ _ h ↦ stabilizeGL_injective h) n
 
 /-- Every element of the stable general linear group comes from an invertible matrix of some
 size. -/

@@ -130,8 +130,13 @@ theorem relativeIndependentJoining_eq_compProd (hπ : Measurable π) :
     Measure.map_map measurable_snd (by fun_prop), compProd_factorDisintegration hp,
     ← Measure.map_prodMap_compProd_comap μ _ hg,
     Measure.map_map (by fun_prop) (by fun_prop)]
-  change (μ ⊗ₘ (factorDisintegration q ν).comap π hπ).map id = _
-  exact Measure.map_id
+  have hid : (Prod.snd ∘ MeasurableEquiv.prodAssoc) ∘ Prod.map (fun x ↦ (π x, x)) id =
+      (id : X × Y → X × Y) := by
+    rfl
+  have hcomap :
+      (Kernel.prodMkRight X (factorDisintegration q ν)).comap (fun x ↦ (π x, x)) hg =
+        (factorDisintegration q ν).comap π hπ := rfl
+  rw [hid, Measure.map_id, hcomap]
 
 /-- The relative self-joining first samples a point and then samples its conditional law. -/
 theorem relativeSelfJoining_eq_compProd (hπ : Measurable π) :

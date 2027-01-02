@@ -9,14 +9,17 @@ public import Mathlib.GroupTheory.GroupAction.SubMulAction
 public import Mathlib.Topology.Algebra.OpenSubgroup
 public import Mathlib.Topology.LocallyConstant.Basic
 public import TauCeti.GroupTheory.CrossedCocycle.CentralTwist
+public import TauCeti.GroupTheory.CrossedCocycle.Splitting
 public import TauCeti.GroupTheory.CrossedCocycle.Twist
 public import TauCeti.Topology.Algebra.Group.NoSmallSubgroups.Nonarchimedean
 public import TauCeti.Topology.Algebra.Group.Semidirect.Product
 import Mathlib.GroupTheory.GroupAction.FixingSubgroup
+import Mathlib.Topology.Algebra.Group.ClosedSubgroup
 import Mathlib.Topology.Algebra.Module.TransferInstance
 import TauCeti.Topology.Algebra.ContinuousMonoidHom.Basic
 import TauCeti.Topology.Algebra.Group.LocallyConstant
 import TauCeti.Topology.Algebra.Group.NoSmallSubgroups.Separation
+import TauCeti.Topology.Algebra.Group.OpenSubgroup.Basic
 import TauCeti.Topology.Algebra.Nonarchimedean.Basic
 
 /-!
@@ -29,7 +32,9 @@ Restriction along a continuous homomorphism, continuous equivariant change of co
 twists by continuous crossed cocycles, central or not, preserve this subtype. When every action
 orbit map on the coefficient group is continuous, the subtype is stable under gauge and inherits the
 gauge action. If the action factors through a discrete group, gauge also preserves the crossed
-cocycles that are trivial on an open subgroup.
+cocycles that are trivial on an open subgroup. If the action factors through a homomorphism with
+open kernel, a crossed cocycle is continuous exactly when its restriction to this kernel is
+(`TauCeti.CrossedCocycle.continuous_kerHom_iff`).
 
 Let `c` be a continuous crossed cocycle on a group. If multiplication and inversion of the
 coefficient group are continuous, the isomorphism `(x, γ) ↦ (x * (c γ)⁻¹, γ)` from the semidirect
@@ -233,6 +238,24 @@ theorem exists_openSubgroup_smul {η : W →ₜ* Q} (h : K) {c : CrossedCocycle 
 
 end OpenSubgroup
 
+section KerHom
+
+variable {Γ Q H : Type*} [Group Γ] [MulOneClass Q] [Group H] {β : Q →* MulAut H} {η : Γ →* Q}
+
+/-- If the kernel of `η` is open, a crossed cocycle is continuous exactly when its restriction to
+the kernel is continuous. -/
+theorem continuous_kerHom_iff [TopologicalSpace Γ] [SeparatelyContinuousMul Γ] [TopologicalSpace H]
+    [SeparatelyContinuousMul H] (hη : IsOpen (η.ker : Set Γ))
+    {c : CrossedCocycle (β.comp η)} : Continuous c.kerHom ↔ Continuous c := by
+  refine ⟨fun hc ↦ ?_, fun hc ↦
+    (hc.comp continuous_subtypeVal).congr fun n ↦ (c.kerHom_apply n).symm⟩
+  rw [η.ker.continuous_iff_forall_continuous_mul_of_isOpen hη]
+  intro x
+  refine (hc.mul_const (c x)).congr fun n ↦ ?_
+  simp [c.apply_mul, MonoidHom.mem_ker.mp n.property]
+
+end KerHom
+
 section LocallyConstant
 
 variable {Θ N : Type*} [Group Θ] [TopologicalSpace Θ] [SeparatelyContinuousMul Θ] [Group N]
@@ -323,9 +346,8 @@ theorem isLocallyConstant_of_isOpen_of_hasNoSmallSubgroups {Γ H : Type*} [Group
       map_one' := c.apply_one
       map_mul' γ δ := hmul γ γ.property δ δ.property
       continuous_toFun := hc.comp continuous_subtypeVal }
-  have hf : IsOpen (f.ker.map M.subtype : Set Γ) := by
-    rw [Subgroup.coe_map, Subgroup.coe_subtype]
-    exact hM.isOpenMap_subtypeVal _ (f.isOpen_ker_of_nonarchimedean hH)
+  have hf : IsOpen (f.ker.map M.subtype : Set Γ) :=
+    Subgroup.isOpen_map_subtype hM (f.isOpen_ker_of_nonarchimedean hH)
   refine isLocallyConstant_iff_isOpen_ker.2 (Subgroup.isOpen_mono ?_ hf)
   rintro _ ⟨γ, hγ, rfl⟩
   simpa [f] using MonoidHom.mem_ker.1 hγ

@@ -5,11 +5,13 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.Analysis.CStarAlgebra.Ideal
+public import TauCeti.Analysis.CStarAlgebra.Ideal.Basic
 public import TauCeti.Analysis.CStarAlgebra.Module.Action
 public import TauCeti.Analysis.CStarAlgebra.Module.Adjointable
 public import TauCeti.Analysis.CStarAlgebra.Module.Unitary
+import Mathlib.Topology.Algebra.Module.ContinuousLinearMap.Quotient
 import TauCeti.Analysis.Normed.Operator.Dense.Basic
+import TauCeti.Topology.Algebra.Module.Span
 
 /-!
 # Rank-one and module-compact operators on Hilbert C⋆-modules
@@ -36,8 +38,9 @@ bimodules.
   (and `star_rankOne`, `mul_rankOne`, `rankOne_mul`, `rankOne_mul_rankOne` in
   `AdjointableMap A E E`), the norm `‖θ_{x,x}‖ = ‖x‖ ^ 2` (`norm_rankOne_self`),
   sesquilinearity, joint continuity (`rankOneSL`, `continuous_rankOne`), the coefficient laws
-  `rankOne_smul_coeff_left` and `rankOne_smul_coeff_right`, and positivity of `θ_{x,x}`
-  (`rankOne_self_nonneg`).
+  `rankOne_smul_coeff_left` and `rankOne_smul_coeff_right`, positivity of `θ_{x,x}`
+  (`rankOne_self_nonneg`), and contractivity of the partial sums of a Parseval frame
+  (`norm_sum_rankOne_le_one_of_hasSum`).
 * `TauCeti.AdjointableMap.compactOperator A E F`: the closed subspace `K_A(E, F)` of
   `AdjointableMap A E F`, characterized as the smallest closed subspace containing every rank-one
   operator (`compactOperator_le_iff`) and by finite-sum approximation
@@ -53,7 +56,7 @@ bimodules.
   unitary preserves module-compactness.
 * `TauCeti.AdjointableMap.compactOperatorIdeal A E`: `K_A(E)` as a closed two-sided ideal of
   `AdjointableMap A E E`. For complete `E` it is therefore a nonunital C⋆-algebra, by
-  `TwoSidedIdeal.nonUnitalCStarAlgebra` in `TauCeti.Analysis.CStarAlgebra.Ideal`.
+  `TwoSidedIdeal.nonUnitalCStarAlgebra` in `TauCeti.Analysis.CStarAlgebra.Ideal.Basic`.
 * `TauCeti.AdjointableMap.rankOneIdeal A x y`: `θ_{x,y}` as an element of `K_A(E)`, with
   `star_rankOneIdeal`, `rankOneIdeal_mul_rankOneIdeal`, the continuous linear map
   `rankOneIdealLeft` (`x ↦ θ_{x,y}`), and `continuousLinearMap_ext_compactOperatorIdeal`:
@@ -261,6 +264,19 @@ theorem rankOne_self_nonneg [CompleteSpace E] (x : E) : 0 ≤ rankOne A x x :=
     rw [rankOne_apply, CStarModule.inner_smul_right, ← star_inner x z]
     exact mul_star_self_nonneg _
 
+/-- If `∑ i, θ_{ξ i, ξ i}` converges strongly to the identity, its finite partial sums are
+contractions. -/
+theorem norm_sum_rankOne_le_one_of_hasSum [CompleteSpace E] {ι : Type*} {ξ : ι → E}
+    (hsum : ∀ x, HasSum (fun i ↦ rankOne A (ξ i) (ξ i) x) x) (s : Finset ι) :
+    ‖∑ i ∈ s, rankOne A (ξ i) (ξ i)‖ ≤ 1 := by
+  refine (CStarAlgebra.norm_le_one_iff_of_nonneg _
+    (Finset.sum_nonneg fun i _ ↦ rankOne_self_nonneg (ξ i))).mpr
+    (le_iff_forall_inner_le.mpr fun x ↦ ?_)
+  rw [one_apply_eq_self, sum_apply, CStarModule.inner_sum_right]
+  exact sum_le_hasSum s
+    (fun i _ ↦ nonneg_iff_forall_inner_nonneg.mp (rankOne_self_nonneg (ξ i)) x)
+    ((hsum x).map (CStarModule.innerSL (A := A) x) (CStarModule.innerSL (A := A) x).continuous)
+
 variable (A E F) in
 /-- The rank-one operator `θ_{x,y}` as a continuous sesquilinear map, linear in the first argument
 `x` and conjugate-linear in the second argument `y`. -/
@@ -279,6 +295,15 @@ theorem rankOneSL_apply (x : F) (y : E) : rankOneSL A E F x y = rankOne A x y :=
 theorem continuous_rankOne : Continuous fun p : F × E ↦ rankOne A p.1 p.2 := by
   simpa only [Function.comp_apply, ContinuousLinearMap.flip_apply, rankOneSL_apply] using
     ((rankOneSL A E F).flip.continuous.comp continuous_snd).clm_apply continuous_fst
+
+/-- If a closed subspace contains `θ_{x,y}` for `x` in a set with dense span, then it contains
+`θ_{x,y}` for every vector `x` of the target module. -/
+theorem rankOne_mem_of_dense_span {R : Submodule ℂ (AdjointableMap A E F)}
+    (hR : IsClosed (R : Set (AdjointableMap A E F))) {s : Set F}
+    (hs : Dense (Submodule.span ℂ s : Set F)) (y : E) (h : ∀ x ∈ s, rankOne A x y ∈ R) (x : F) :
+    rankOne A x y ∈ R := by
+  have hf := ((rankOneSL A E F).flip y).continuous
+  exact hf.apply_mem_of_dense_span hs hR h x
 
 end RankOne
 
@@ -547,6 +572,29 @@ theorem continuousLinearMap_ext_compactOperatorIdeal {M : Type*} [AddCommGroup M
     (Eventually.of_forall fun n ↦ hspan (hS n))
 
 end RankOneIdeal
+
+section CompactIdeal
+
+variable {A H : Type*} [NonUnitalCStarAlgebra A] [PartialOrder A] [StarOrderedRing A]
+  [NormedAddCommGroup H] [NormedSpace ℂ H] [SMul A H] [CStarModule A H] [CompleteSpace H]
+
+variable (A H) in
+/-- The rank-one operators span a dense subspace of the compact operator ideal. -/
+theorem dense_span_range_rankOneIdeal :
+    Dense (Submodule.span ℂ (Set.range fun p : H × H => rankOneIdeal A p.1 p.2) :
+      Set (compactOperatorIdeal A H)) := by
+  let : NonUnitalCStarAlgebra (compactOperatorIdeal A H) :=
+    TwoSidedIdeal.nonUnitalCStarAlgebra _
+  let s := Submodule.span ℂ (Set.range fun p : H × H => rankOneIdeal A p.1 p.2)
+  let S := s.topologicalClosure
+  have : IsClosed (S : Set (compactOperatorIdeal A H)) := s.isClosed_topologicalClosure
+  have h : S.mkQL = 0 := continuousLinearMap_ext_compactOperatorIdeal fun x y =>
+    (Submodule.Quotient.mk_eq_zero S).mpr
+      (s.le_topologicalClosure (Submodule.subset_span ⟨(x, y), rfl⟩))
+  apply Submodule.dense_iff_topologicalClosure_eq_top.mpr
+  exact eq_top_iff.mpr fun x _ => (Submodule.Quotient.mk_eq_zero S).mp (DFunLike.congr_fun h x)
+
+end CompactIdeal
 
 /-! ### Strong-to-norm convergence on composition with module-compact operators -/
 

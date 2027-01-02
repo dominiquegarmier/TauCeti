@@ -57,6 +57,8 @@ by vectors of that submodule does not change the product.
 * `exteriorPower.mem_span_ιMulti`: every element of `⋀[R]^n M` is in the span of the
   decomposable vectors.
 * `exteriorPower.coe_ιMulti_two`: in the exterior algebra, `m ∧ a` is the product `ι m * ι a`.
+* `exteriorPower.coe_eq_smul_ιMulti_iff`: an equation `x = c • v₁ ∧ ⋯ ∧ vₙ` can be checked in the
+  exterior algebra.
 * `TauCeti.exteriorPower.subsingleton_of_le`: if `⋀ᵏ M = 0`, then `⋀ⁱ M = 0` for `i ≥ k`.
 * `exteriorPower.eq_zero_of_finrank_lt` states that every element of `⋀[R]^d M` is zero when
   `Module.finrank R M < d`; over a nontrivial ring this characterises the vanishing exterior
@@ -146,7 +148,8 @@ by vectors of that submodule does not change the product.
 * `TauCeti.ExteriorAlgebra.ι_mul_mem_exteriorPower` and `TauCeti.ExteriorAlgebra.wedgeLeft`:
   left multiplication by a vector carries `⋀ⁿ M` into `⋀ⁿ⁺¹ M`, packaged as the linear map
   `v ↦ m ∧ v` with values in degree `n + 1`; it squares to zero
-  (`TauCeti.ExteriorAlgebra.wedgeLeft_comp_wedgeLeft`), and
+  (`TauCeti.ExteriorAlgebra.wedgeLeft_comp_wedgeLeft`), exterior multiplications by two vectors
+  anticommute (`TauCeti.ExteriorAlgebra.wedgeLeft_comp_wedgeLeft_comm`), and
   `TauCeti.ExteriorAlgebra.wedgeLeftₗ` is exterior multiplication as a bilinear map.
 * `TauCeti.ExteriorAlgebra.ι_mul_coe_map_eq_zero`: if `⋀ⁿ⁺¹ M` vanishes, then left multiplication
   by `f m` kills the image of `⋀ⁿ M` under a linear map `f`.
@@ -220,6 +223,13 @@ theorem coe_ιMulti_two [CommRing R] [AddCommGroup M] [Module R M] (m a : M) :
     (ιMulti R 2 ![m, a] : _root_.ExteriorAlgebra R M) =
       _root_.ExteriorAlgebra.ι R m * _root_.ExteriorAlgebra.ι R a := by
   simp [_root_.ExteriorAlgebra.ιMulti_apply]
+
+/-- The equation `x = c • v₁ ∧ ⋯ ∧ vₙ` in `⋀[R]^n M` can be checked in the exterior algebra. -/
+theorem coe_eq_smul_ιMulti_iff [CommRing R] [AddCommGroup M] [Module R M] {n : ℕ} {x : ⋀[R]^n M}
+    {c : R} {v : Fin n → M} :
+    (x : _root_.ExteriorAlgebra R M) = c • _root_.ExteriorAlgebra.ιMulti R n v ↔
+      x = c • ιMulti R n v := by
+  rw [← ιMulti_apply_coe, ← Submodule.coe_smul, Subtype.coe_inj]
 
 section Vanishing
 
@@ -801,6 +811,13 @@ theorem exteriorPower_trans (e : M ≃ₗ[R] N) (e' : N ≃ₗ[R] P) (n : ℕ) :
   toLinearMap_injective <| by
     simp only [coe_trans, exteriorPower_toLinearMap, _root_.exteriorPower.map_comp]
 
+/-- The exterior power of a conjugate endomorphism is the conjugate of its exterior power. -/
+theorem _root_.exteriorPower.map_conj (e : M ≃ₗ[R] N) (f : Module.End R M) (n : ℕ) :
+    _root_.exteriorPower.map n (e.conj f) =
+      (e.exteriorPower n).conj (_root_.exteriorPower.map n f) := by
+  rw [conj_apply, conj_apply, _root_.exteriorPower.map_comp, _root_.exteriorPower.map_comp,
+    exteriorPower_toLinearMap, exteriorPower_symm, exteriorPower_toLinearMap]
+
 /-- The induced equivalence of exterior powers acts by the exterior-algebra map. -/
 @[simp]
 theorem coe_exteriorPower_apply {R : Type u} [CommRing R]
@@ -1145,6 +1162,13 @@ is a differential on the exterior powers. -/
 theorem wedgeLeft_comp_wedgeLeft (m : M) (n : ℕ) :
     wedgeLeft (R := R) m (n + 1) ∘ₗ wedgeLeft m n = 0 :=
   LinearMap.ext fun x ↦ Subtype.ext <| by simp [← mul_assoc]
+
+/-- Exterior multiplication by vectors anticommutes, `u ∧ w ∧ v = -(w ∧ u ∧ v)`. -/
+theorem wedgeLeft_comp_wedgeLeft_comm (u w : M) (n : ℕ) :
+    wedgeLeft (R := R) u (n + 1) ∘ₗ wedgeLeft w n =
+      -(wedgeLeft w (n + 1) ∘ₗ wedgeLeft u n) :=
+  LinearMap.ext fun x ↦ Subtype.ext <| by
+    simp [← mul_assoc, eq_neg_of_add_eq_zero_left (_root_.ExteriorAlgebra.ι_add_mul_swap u w)]
 
 variable (R M) in
 /-- Exterior multiplication `(m, v) ↦ m ∧ v` as a bilinear map, linear in the vector `m` as well

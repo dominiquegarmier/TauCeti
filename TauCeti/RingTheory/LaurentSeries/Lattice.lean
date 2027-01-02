@@ -16,6 +16,7 @@ public import TauCeti.RingTheory.HahnSeries.CoeffIdeal
 public import TauCeti.RingTheory.LaurentSeries.Convergence
 public import TauCeti.Topology.Algebra.ZeroSequenceOfUnits
 import Mathlib.Data.Fintype.Order
+import TauCeti.RingTheory.HahnSeries.Addition
 import TauCeti.RingTheory.LaurentSeries.Basic
 import TauCeti.RingTheory.LaurentSeries.Multiplication
 import TauCeti.Topology.Algebra.Group.LocallyConstant
@@ -80,7 +81,11 @@ topology.
 * `TauCeti.LaurentSeries.iterate_derivative_mem_lattice`: the `i`-th derivative maps `U_a(V)`
   into `U_{a - i}(V)`, and `TauCeti.LaurentSeries.derivative_mem_lattice` is the case `i = 1`.
 * `TauCeti.LaurentSeries.sub_sum_single_mem_lattice`: a series in `U_a(V)` agrees with its
-  truncation at the exponents `[a, b)` modulo `U_b(V)`.
+  truncation at the exponents `[a, b)` modulo `U_b(V)`;
+  `TauCeti.HahnModule.sub_sum_single_mem_lattice` is the version on `HahnModule ℤ R V`.
+* `TauCeti.LaurentSeries.linearMap_ext_single_of_lattice`,
+  `TauCeti.LaurentSeries.linearMap_ext_single_one_of_lattice`: a linear map on series is determined
+  by its values on a lattice and on the monomials.
 * `TauCeti.LaurentSeries.truncLT_eq_zero_of_mem_lattice`,
   `TauCeti.LaurentSeries.sub_truncLT_mem_lattice`: the part of a series with exponents below `a`.
 * `TauCeti.LaurentSeries.mem_lattice_iff_exists`: `U_a(R) = Xᵃ R⟦X⟧`,
@@ -255,6 +260,27 @@ theorem sub_sum_single_mem_lattice {R V : Type*} [Semiring R] [AddCommGroup V] [
   rw [coeff_single_same, mem_lattice_iff.1 hf m]
   rw [Finset.mem_Ico, not_and_or, not_le] at hmem
   exact hmem.resolve_right (by omega)
+
+/-- Two linear maps on Laurent series which agree on some lattice and on all monomials are equal. No
+topology is needed on the target: by subtracting finitely many monomials, every series is moved into
+the lattice. -/
+theorem linearMap_ext_single_of_lattice {R V W : Type*} [Semiring R] [AddCommGroup V] [Module R V]
+    [AddCommMonoid W] [Module R W] {f g : HahnSeries ℤ V →ₗ[R] W} {a : ℤ}
+    (ha : ∀ x ∈ lattice R V a, f x = g x)
+    (h : ∀ (n : ℤ) (v : V), f (single n v) = g (single n v)) : f = g := by
+  ext x
+  obtain ⟨b, hb⟩ := exists_forall_mem_lattice R fun _ : Unit ↦ x
+  rw [← sub_add_cancel x (∑ n ∈ Finset.Ico b a, single n (x.coeff n)), map_add, map_add,
+    ha _ (sub_sum_single_mem_lattice (hb ()) a), map_sum, map_sum]
+  simp only [h]
+
+/-- Two linear maps on the Laurent series over `R` which agree on some lattice and on the monomials
+`Xⁿ` are equal. -/
+theorem linearMap_ext_single_one_of_lattice {R W : Type*} [Ring R] [AddCommMonoid W] [Module R W]
+    {f g : R⸨X⸩ →ₗ[R] W} {a : ℤ} (ha : ∀ x ∈ lattice R R a, f x = g x)
+    (h : ∀ n : ℤ, f (single n 1) = g (single n 1)) : f = g :=
+  linearMap_ext_single_of_lattice ha fun n r ↦ by
+    rw [← mul_one r, ← smul_eq_mul, hahnSeries_single_smul, map_smul, map_smul, h]
 
 /-- The part of a series with exponents below `a` vanishes if the series has order at least `a`. -/
 theorem truncLT_eq_zero_of_mem_lattice {a : ℤ} {f : HahnSeries ℤ V} (hf : f ∈ lattice R V a) :
@@ -772,29 +798,21 @@ theorem single_smul_mem_lattice_iff {R V : Type*} [Semiring R] [AddCommMonoid V]
     rw [hc]
     exact h (n - k) (by omega)
 
-variable {R V : Type*} [Ring R] [AddCommGroup V] [Module R V]
-
-/-- A series agrees with its finite truncation at the exponents `[ord f, a)` modulo `U_a(V)`. -/
-private theorem sub_sum_single_mem_lattice (f : HahnModule ℤ R V) (a : ℤ) :
-    f - ∑ n ∈ Finset.Ico ((of R).symm f).order a, of R (single n (((of R).symm f).coeff n)) ∈
-      lattice R V a := by
-  set F := (of R).symm f
-  have hsum : ∑ n ∈ Finset.Ico F.order a, of R (single n (F.coeff n)) =
-      of R (∑ n ∈ Finset.Ico F.order a, single n (F.coeff n)) := by
-    simp only [← ofLinearEquiv_apply, map_sum]
-  rw [hsum, mem_lattice_iff]
-  intro m hm
-  rw [of_symm_sub, Equiv.symm_apply_apply]
-  have hF : F ∈ TauCeti.LaurentSeries.lattice R V F.order :=
-    TauCeti.LaurentSeries.mem_lattice_iff.2 fun _ hn ↦ coeff_eq_zero_of_lt_order hn
-  exact TauCeti.LaurentSeries.mem_lattice_iff.1
-    (TauCeti.LaurentSeries.sub_sum_single_mem_lattice hF a) m hm
-
 end HahnModule
 
 namespace TauCeti.HahnModule
 
 open _root_.HahnModule
+
+/-- A series in `U_c(V)` agrees with its finite truncation at the exponents `[c, a)` modulo
+`U_a(V)`. This is `TauCeti.LaurentSeries.sub_sum_single_mem_lattice` on `HahnModule ℤ R V`. -/
+theorem sub_sum_single_mem_lattice {R V : Type*} [Semiring R] [AddCommGroup V] [Module R V]
+    {c : ℤ} {f : HahnModule ℤ R V} (hf : f ∈ lattice R V c) (a : ℤ) :
+    f - ∑ n ∈ Finset.Ico c a, of R (single n (((of R).symm f).coeff n)) ∈ lattice R V a := by
+  -- Use the bundled linear equivalence so `map_sum` distributes the inverse of `of`.
+  simpa only [← of_symm_mem_lattice_iff, ← ofLinearEquiv_symm_apply, ← ofLinearEquiv_apply,
+    map_sub, map_sum, LinearEquiv.symm_apply_apply] using
+    TauCeti.LaurentSeries.sub_sum_single_mem_lattice ((of_symm_mem_lattice_iff R V).2 hf) a
 
 section Topology
 
@@ -927,7 +945,7 @@ theorem dense_span_single :
   refine ⟨∑ n ∈ Finset.Ico ((of R).symm f).order a, of R (single n (((of R).symm f).coeff n)),
     Submodule.sum_mem _ fun n _ ↦ Submodule.subset_span ⟨(n, _), rfl⟩, ha ?_⟩
   rw [SetLike.mem_coe, ← neg_sub]
-  exact neg_mem (f.sub_sum_single_mem_lattice a)
+  exact neg_mem (sub_sum_single_mem_lattice (mem_lattice_order R V f) a)
 
 variable {R V} in
 /-- Continuous linear maps from `HahnModule ℤ R V` to a Hausdorff module are determined by their
