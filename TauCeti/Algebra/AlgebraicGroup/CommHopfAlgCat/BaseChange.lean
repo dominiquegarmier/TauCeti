@@ -39,6 +39,8 @@ evaluated on `K`-algebras.
   `H.baseChangeAlgEquiv`.
 * `CommHopfAlgCat.baseChangeMap`: scalar extension of a coordinate morphism. It acts as
   `LinearMap.lTensor` (`CommHopfAlgCat.hom_baseChangeMap_apply`).
+* `CommHopfAlgCat.baseChange_hom_ext`: morphisms out of a scalar extension are determined by their
+  values on the elements `1 ⊗ h`.
 * `CommHopfAlgCat.baseChangeMap_id` and `CommHopfAlgCat.baseChangeMap_comp`: scalar extension
   preserves identities and composition.
 * `CommHopfAlgCat.baseChangeMap_injective_hom`: scalar extension along an injective algebra map
@@ -61,8 +63,11 @@ evaluated on `K`-algebras.
 * `CommHopfAlgCat.orderOf_baseChangeAction`: along an injective algebra map, the base change of an
   action on a flat Hopf algebra acts by automorphisms of the same orders.
 * `CommHopfAlgCat.baseChangeTowerIso` and `CommHopfAlgCat.baseChangeSelfIso`: base change
-  composes in stages and is trivial along the identity. The tower comparison is natural by
-  `CommHopfAlgCat.Hom.baseChangeTowerIso_hom_naturality`.
+  composes in stages and is trivial along the identity. The comparisons are natural by
+  `CommHopfAlgCat.Hom.baseChangeTowerIso_hom_naturality` and
+  `CommHopfAlgCat.Hom.baseChangeSelfIso_hom_naturality`.
+* `CommHopfAlgCat.conjAut_baseChangeAction_baseChangeAction` and
+  `CommHopfAlgCat.conjAut_baseChangeAction_self`: the same laws for the base change of an action.
 * `CommHopfAlgCat.baseChangeTensorProductIso`: the base change of a tensor product is the tensor
   product of the base changes, compatibly with the inclusions of the factors.
 * `CommHopfAlgCat.baseChangeTensorProductDesc` and
@@ -133,6 +138,15 @@ lemma baseChangeMap_apply_tmul {H L : _root_.CommHopfAlgCat.{v} k}
     (baseChangeMap (K := K) φ).hom (s ⊗ₜ[k] h) = s ⊗ₜ[k] φ.hom h := by
   rw [hom_baseChangeMap, _root_.Bialgebra.TensorProduct.map_tmul,
     _root_.BialgHom.id_apply]
+
+/-- Two morphisms out of a scalar extension agree if they agree on the elements `1 ⊗ h`. -/
+theorem baseChange_hom_ext {H : _root_.CommHopfAlgCat.{v} k} {M : _root_.CommHopfAlgCat.{max w v} K}
+    {f g : baseChange (K := K) H ⟶ M} (h : ∀ a : H, f.hom (1 ⊗ₜ[k] a) = g.hom (1 ⊗ₜ[k] a)) :
+    f = g := by
+  let : Algebra k M := .compHom M (algebraMap k K)
+  have : IsScalarTower k K M := .of_algebraMap_eq fun _ ↦ rfl
+  exact _root_.CommHopfAlgCat.hom_ext <| BialgHom.coe_toAlgHom_injective <|
+    Algebra.TensorProduct.ext_ring (AlgHom.ext h)
 
 /-- A base-changed morphism acts as `LinearMap.lTensor` of the original one. -/
 theorem hom_baseChangeMap_apply {H L : _root_.CommHopfAlgCat.{v} k} (φ : H ⟶ L) (y : K ⊗[k] H) :
@@ -388,6 +402,17 @@ theorem _root_.CommHopfAlgCat.Hom.baseChangeTowerIso_hom_naturality
   simp only [_root_.CommHopfAlgCat.hom_comp, hom_baseChangeTowerIso_hom, hom_baseChangeMap]
   exact TauCeti.Bialgebra.TensorProduct.baseChangeTowerBialgEquiv_naturality E K f.hom
 
+variable {k K} in
+/-- **Base change of an action composes in stages.** The action extended to `E` and then to `K`
+corresponds under the tower comparison to the action extended to `K` in one step. -/
+@[simp]
+theorem conjAut_baseChangeAction_baseChangeAction {H : _root_.CommHopfAlgCat.{v} k} {Θ : Type*}
+    [Monoid Θ] (ρ : Θ →* Aut H) (θ : Θ) :
+    (baseChangeTowerIso k K H).conjAut (baseChangeAction K (baseChangeAction E ρ) θ) =
+      baseChangeAction K ρ θ := by
+  refine Aut.ext (Iso.ext ?_)
+  simp [Iso.conjAut_apply]
+
 /-- The tower comparison sends `1 ⊗ x` to the base change of `x ∈ E ⊗[k] H` along `E → K`. -/
 lemma baseChangeTowerIso_hom_one_tmul (H : _root_.CommHopfAlgCat.{v} k) (x : E ⊗[k] H) :
     (baseChangeTowerIso k K H).hom.hom ((1 : K) ⊗ₜ[E] x) =
@@ -444,6 +469,26 @@ lemma _root_.CommHopfAlgCat.hom_baseChangeSelfIso_inv (H : _root_.CommHopfAlgCat
     H.baseChangeSelfIso.inv.hom =
       ((_root_.Bialgebra.TensorProduct.lid k H).symm).toBialgHom :=
   (rfl)
+
+/-- The identification `k ⊗[k] H ≅ H` is natural in `H`. -/
+@[reassoc (attr := simp)]
+theorem _root_.CommHopfAlgCat.Hom.baseChangeSelfIso_hom_naturality
+    {A B : _root_.CommHopfAlgCat.{u} k} (f : A ⟶ B) :
+    baseChangeMap (K := k) f ≫ B.baseChangeSelfIso.hom = A.baseChangeSelfIso.hom ≫ f := by
+  rw [← Iso.inv_comp_eq]
+  refine _root_.CommHopfAlgCat.hom_ext (BialgHom.ext fun a ↦ ?_)
+  rw [_root_.CommHopfAlgCat.comp_apply, _root_.CommHopfAlgCat.baseChangeSelfIso_inv_apply,
+    _root_.CommHopfAlgCat.comp_apply, baseChangeMap_apply_tmul,
+    _root_.CommHopfAlgCat.baseChangeSelfIso_hom_apply, one_smul]
+
+/-- **Base change of an action along the identity is trivial**, under the identification
+`k ⊗[k] H ≅ H`. -/
+@[simp]
+theorem conjAut_baseChangeAction_self {H : _root_.CommHopfAlgCat.{u} k} {Θ : Type*} [Monoid Θ]
+    (ρ : Θ →* Aut H) (θ : Θ) :
+    H.baseChangeSelfIso.conjAut (baseChangeAction k ρ θ) = ρ θ := by
+  refine Aut.ext (Iso.ext ?_)
+  simp [Iso.conjAut_apply]
 
 end Self
 

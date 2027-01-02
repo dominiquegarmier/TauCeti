@@ -13,9 +13,9 @@ public import TauCeti.Algebra.AlgebraicGroup.Unipotent.Comodule
 public import TauCeti.NumberTheory.NumberField.Global.AdelicPoints.Basic
 public import TauCeti.NumberTheory.NumberField.Global.AdelicPoints.ClassNumber.GeneralLinear
 import TauCeti.Algebra.AlgebraicGroup.GeneralLinear.Dynamic.Weight.Levi.DiagonalTorus
+import TauCeti.NumberTheory.NumberField.Global.AdelicPoints.ClassNumber.MultiplicativeType
 import TauCeti.NumberTheory.NumberField.Global.AdelicPoints.ClassNumber.Parabolic
 import TauCeti.NumberTheory.NumberField.Global.AdelicPoints.ClassNumber.Semidirect
-import TauCeti.NumberTheory.NumberField.Global.AdelicPoints.ClassNumber.Torus
 import TauCeti.NumberTheory.NumberField.Global.AdelicPoints.StrongApproximation.Unipotent
 import TauCeti.RingTheory.DedekindDomain.AdicValuation.ValuativeRel
 
@@ -53,18 +53,21 @@ theorem finite_classSet (F : Type*) [Field F] [NumberField F] (n : ℕ)
 /-- Over a number field `F`, the class set of `GLₙ` at the level `GLₙ(Ô)` has as many elements as
 the class number of `F`, for `n ≥ 1`. -/
 theorem card_classSet (F : Type*) [Field F] [NumberField F] (n : ℕ) [NeZero n] :
-    Nat.card (ClassSet ((integralGL F (Fin n) (R := 𝓞 F)).range.comap
-      (GeneralLinear.pointsMulEquiv (R := F) (A := FiniteAdeleRing (𝓞 F) F) n :
-        FiniteAdelicPoints (𝓞 F) F (GeneralLinear.coordinateHopfAlgebra F n) →* _))) =
-        classNumber F := by
+    Nat.card (ClassSet (integralLevelGeneralLinear (𝓞 F) F n)) = classNumber F := by
   rw [Nat.card_congr (classSetGeneralLinearEquiv (𝓞 F) F n), classNumber, Nat.card_eq_fintype_card]
 
-/-- Over `ℚ`, the class set of `GLₙ` at the level `GLₙ(ℤ̂)` has one element, for `n ≥ 1`. -/
-theorem card_classSet_rat (n : ℕ) [NeZero n] :
-    Nat.card (ClassSet ((integralGL ℚ (Fin n) (R := ℤ)).range.comap
-      (GeneralLinear.pointsMulEquiv (R := ℚ) (A := FiniteAdeleRing ℤ ℚ) n :
-        FiniteAdelicPoints ℤ ℚ (GeneralLinear.coordinateHopfAlgebra ℚ n) →* _))) = 1 := by
-  rw [Nat.card_congr (classSetGeneralLinearEquiv ℤ ℚ n), Nat.card_unique]
+/-- Over `ℚ`, the class set of `GLₙ` at the level `GLₙ(ℤ̂)` has one element. -/
+theorem card_classSet_rat (n : ℕ) :
+    Nat.card (ClassSet (integralLevelGeneralLinear ℤ ℚ n)) = 1 := by
+  obtain rfl | hn := eq_or_ne n 0
+  · -- The group `GL₀` is trivial.
+    have : Subsingleton (FiniteAdelicPoints ℤ ℚ (GeneralLinear.coordinateHopfAlgebra ℚ 0)) :=
+      (GeneralLinear.pointsMulEquiv (R := ℚ) (A := FiniteAdeleRing ℤ ℚ) 0).toEquiv.subsingleton
+    have : Subsingleton (ClassSet (integralLevelGeneralLinear ℤ ℚ 0)) :=
+      (Quotient.mk_surjective (s := _)).subsingleton
+    exact Nat.card_unique
+  · have : NeZero n := ⟨hn⟩
+    rw [Nat.card_congr (classSetGeneralLinearEquiv ℤ ℚ n), Nat.card_unique]
 
 end TauCeti.ClassNumberExample
 
@@ -119,6 +122,6 @@ example (F : Type u) [Field F] [NumberField F] (n : ℕ)
   rintro _ rfl U hU
   have : Finite (ClassSet (U.comap (BialgHom.mapDomain (CommHopfAlgCat.quotientMapOfLe G.obj
       (Cocharacter.parabolicDefiningHopfIdeal_le_leviDefiningHopfIdeal l)).hom))) :=
-    finite_doubleCosetQuotient_finiteDiagonal (𝓞 F) hL
+    finite_doubleCosetQuotient_finiteDiagonal (𝓞 F) (hL.multiplicativeType _ _)
       (hU.preimage (BialgHom.continuous_mapDomain _))
   exact finite_classSet_parabolic l hU

@@ -51,9 +51,9 @@ topology on `X` for which some orbit map is a quotient map.
   group acting continuously on a Hausdorff Baire space, with the same laws.
 * `TauCeti.isOpenQuotientMap_smul_of_sigmaCompact`: the orbit map of such an action is an open
   quotient map.
-* `TauCeti.secondCountableTopology_of_injOn_smul` applies to a σ-compact topological group
-  acting continuously and transitively on a first-countable Hausdorff Baire space.
-  If an orbit map is injective near the identity, the group has a countable base.
+* `TauCeti.secondCountableTopology_of_injOn_smul` applies to a Lindelöf topological group.
+  If an orbit map to a first-countable space is continuous, open and injective near the
+  identity, the group has a countable base.
 * `TauCeti.orbitTopology`: the finest topology for which the orbit maps are continuous.
 * `IsOpenMap.isOpen_orbit`: if some orbit map is open and surjective, the orbits of an open subgroup
   are open.
@@ -82,6 +82,22 @@ public section
 open MulAction
 
 namespace TauCeti
+
+open scoped Topology in
+/-- Let an orbit map from a Lindelöf topological group to a first-countable space
+be continuous and open. If it is injective on an open neighborhood of the identity,
+the group has a countable base. -/
+theorem secondCountableTopology_of_injOn_smul {G X : Type*} [Group G] [TopologicalSpace G]
+    [IsTopologicalGroup G] [LindelofSpace G] [TopologicalSpace X] [FirstCountableTopology X]
+    [SMul G X] {V : Set G} (x : X) (hc : Continuous fun g : G ↦ g • x)
+    (ho : IsOpenMap fun g : G ↦ g • x) (hV : IsOpen V) (h1 : 1 ∈ V)
+    (hi : Set.InjOn (fun g : G ↦ g • x) V) : SecondCountableTopology G := by
+  have he := ho.isOpenEmbedding_domRestrict hc.continuousOn hV hi
+  have : FirstCountableTopology V := he.isEmbedding.firstCountableTopology
+  have : (𝓝 (1 : G)).IsCountablyGenerated := by
+    rw [← map_nhds_subtypeVal_eq_nhds h1 (hV.mem_nhds h1)]
+    infer_instance
+  exact IsTopologicalGroup.secondCountableTopology G
 
 variable (G : Type*) {X : Type*} [Group G] [TopologicalSpace G] [TopologicalSpace X]
   [MulAction G X]
@@ -210,21 +226,6 @@ theorem isOpenQuotientMap_smul_of_sigmaCompact (b : X) :
     IsOpenQuotientMap fun g : G => g • b :=
   ⟨fun x => exists_smul_eq G b x, continuous_id.smul continuous_const,
     isOpenMap_smul_of_sigmaCompact b⟩
-
-open scoped Topology in
-/-- Suppose a σ-compact topological group acts continuously and transitively on a
-first-countable Hausdorff Baire space. If an orbit map is injective on an open
-identity neighborhood, the group is second countable. -/
-theorem secondCountableTopology_of_injOn_smul [FirstCountableTopology X] {V : Set G}
-    (x : X) (hV : IsOpen V) (h1 : 1 ∈ V) (hi : Set.InjOn (fun g : G ↦ g • x) V) :
-    SecondCountableTopology G := by
-  have he := (isOpenMap_smul_of_sigmaCompact (G := G) x).isOpenEmbedding_domRestrict
-    (continuous_id.smul continuous_const).continuousOn hV hi
-  have : FirstCountableTopology V := he.isEmbedding.firstCountableTopology
-  have : (𝓝 (1 : G)).IsCountablyGenerated := by
-    rw [← map_nhds_subtypeVal_eq_nhds h1 (hV.mem_nhds h1)]
-    infer_instance
-  exact IsTopologicalGroup.secondCountableTopology G
 
 end SigmaCompact
 

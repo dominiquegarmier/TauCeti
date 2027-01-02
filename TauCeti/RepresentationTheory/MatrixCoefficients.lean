@@ -64,8 +64,10 @@ off `TensorProduct.toMatrix_map`, which Mathlib states over a commutative ring.
 ## Main results
 
 * `Representation.matrixCoefficient`: the function `g ↦ ξ (ρ g x)`.
-* `Representation.matrixCoefficient_conj`: invariance under conjugation by an element that fixes
-  the linear form and the vector.
+* `Representation.matrixCoefficient_conj_of_eq_smul`: invariance under conjugation by an element
+  `k` with `ξ ∘ ρ k = c • ξ` and `ρ k x = c • x` for a scalar `c`.
+* `Representation.matrixCoefficient_conj`: the special case of an element that fixes the linear
+  form and the vector.
 * `Representation.matrixCoefficient_conj_const`: the same for simultaneous conjugation of tuples.
 * `Representation.IntertwiningMap.matrixCoefficient_dualMap`: the matrix coefficients of the
   transpose of an intertwining map.
@@ -97,6 +99,8 @@ off `TensorProduct.toMatrix_map`, which Mathlib states over a commutative ring.
 * `Representation.toMatrix_tprod` and `Representation.toMatrix_tprod_mem`: the
   matrix coefficients of a tensor product are products of matrix coefficients, hence stay inside
   any subalgebra containing those of the two factors.
+* `Representation.exists_finiteDimensional_matrixCoefficient_mem`: the matrix coefficients on a
+  finite-dimensional invariant subspace lie in a finite-dimensional space of functions.
 
 ## References
 
@@ -226,14 +230,23 @@ theorem matrixCoefficient_prod {ρ : Representation R G V} {σ : Representation 
   rw [Pi.add_apply, IntertwiningMap.matrixCoefficient_dualMap,
     IntertwiningMap.matrixCoefficient_dualMap, ← matrixCoefficient_add_right, ← hx]
 
+/-- If `ξ ∘ ρ k = c • ξ` and `ρ k x = c • x` for the same scalar `c`, then conjugation by `k` does
+not change the matrix coefficient. -/
+theorem matrixCoefficient_conj_of_eq_smul (ρ : Representation R G V) {ξ : Module.Dual R V} {x : V}
+    {k : G} {c : R} (hξ : ξ ∘ₗ ρ k = c • ξ) (hx : ρ k x = c • x) (g : G) :
+    ρ.matrixCoefficient ξ x (k * g * k⁻¹) = ρ.matrixCoefficient ξ x g := by
+  have hx' : x = c • ρ k⁻¹ x := by
+    rw [← map_smul, ← hx, inv_self_apply]
+  have h := LinearMap.congr_fun hξ (ρ g (ρ k⁻¹ x))
+  conv_rhs => rw [matrixCoefficient_apply, hx']
+  simpa [matrixCoefficient_apply] using h
+
 /-- If `k` fixes the linear form and the vector, then conjugation by `k` does not change the
 matrix coefficient. -/
 theorem matrixCoefficient_conj (ρ : Representation R G V) {ξ : Module.Dual R V} {x : V} {k : G}
     (hξ : ξ ∘ₗ ρ k = ξ) (hx : ρ k x = x) (g : G) :
-    ρ.matrixCoefficient ξ x (k * g * k⁻¹) = ρ.matrixCoefficient ξ x g := by
-  have hx' : ρ k⁻¹ x = x := by
-    simpa using congrArg (ρ k⁻¹) hx.symm
-  rw [matrixCoefficient_mul_right ρ ξ x hx', matrixCoefficient_mul_left ρ ξ x hξ]
+    ρ.matrixCoefficient ξ x (k * g * k⁻¹) = ρ.matrixCoefficient ξ x g :=
+  ρ.matrixCoefficient_conj_of_eq_smul (c := 1) (by rwa [one_smul]) (by rwa [one_smul]) g
 
 /-- If the diagonal element of `h` fixes the linear form and the vector, then simultaneous
 conjugation of a tuple by `h` does not change the matrix coefficient. -/
@@ -400,6 +413,18 @@ theorem toMatrix_tprod_mem (A : Subalgebra k (G → k))
   exact mul_mem (hb i.1 j.1) (hc i.2 j.2)
 
 end CommRing
+
+/-- The matrix coefficients of a representation at the vectors of a finite-dimensional invariant
+subspace lie in a finite-dimensional space of functions. -/
+theorem exists_finiteDimensional_matrixCoefficient_mem {k G V : Type*} [Field k] [Monoid G]
+    [AddCommGroup V] [Module k V] {ρ : Representation k G V} {S : Submodule k V}
+    [FiniteDimensional k S] (hρ : ∀ g, ∀ v ∈ S, ρ g v ∈ S) :
+    ∃ M : Submodule k (G → k), FiniteDimensional k M ∧
+      ∀ v ∈ S, ∀ l : Module.Dual k V, ρ.matrixCoefficient l v ∈ M :=
+  ⟨LinearMap.range (LinearMap.pi fun g ↦ LinearMap.applyₗ ((ρ g).restrict (hρ g)) :
+      (Module.End k S →ₗ[k] k) →ₗ[k] G → k), inferInstance, fun v hv l ↦
+    ⟨l ∘ₗ S.subtype ∘ₗ LinearMap.applyₗ ⟨v, hv⟩, funext fun g ↦ by
+      simp [matrixCoefficient_apply]⟩⟩
 
 /-- If the matrix coefficient of an irreducible representation at a nonzero linear form `l` and a
 vector `v` is zero, that is, if `l` vanishes on all translates of `v`, then `v = 0`. -/

@@ -5,24 +5,27 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.MeasureTheory.Group.Orbit.ModularCharacter
-import TauCeti.Dynamics.Ergodic.Action.Recurrence
+public import TauCeti.MeasureTheory.Group.ModularCharacter
+import TauCeti.MeasureTheory.Group.Action
+import TauCeti.MeasureTheory.Group.Lattice.Stabilizer
+import TauCeti.MeasureTheory.Group.QuotientMeasure.Subgroup
+import TauCeti.Topology.Algebra.Group.Quotient.RightRel
 import TauCeti.Topology.Algebra.GroupAction.Covering
 import TauCeti.Topology.Algebra.GroupAction.Transitive
-import Mathlib.Topology.Baire.LocallyCompactRegular
 
 /-!
 # Unimodularity from finite invariant volume
 
 Let a σ-compact locally compact group `G` act continuously and transitively on a
-first-countable locally compact Hausdorff space `X`. Give `X` a nonzero invariant
-Borel measure and suppose one point has a discrete stabilizer.
+first-countable Hausdorff Baire space `X` with measurable open sets. Suppose a point has
+a discrete stabilizer.
 
-If the measure is locally finite, the modular character of `G` is trivial on that
-stabilizer. If the measure is finite, the character is trivial on all of `G`.
-In the finite case every left Haar measure on the Borel sets of `G` is also right invariant.
-The compactness proof in `MeasureTheory.Group.ThickPart` obtains such a stabilizer
-from any point of the thick part.
+A nonzero invariant measure that is finite on compact sets gives a right invariant
+measure on the right coset space of the stabilizer. Thus the modular characters of the
+group and the stabilizer agree on the stabilizer. The latter character is trivial.
+
+If an invariant measure is finite and nonzero, the stabilizer is a lattice. Hence every
+left Haar measure is right invariant. This argument only requires open sets to be measurable.
 
 ## References
 
@@ -33,81 +36,97 @@ from any point of the thick part.
 
 public section
 
-open MeasureTheory Set Filter MulAction
-open scoped Topology ENNReal NNReal Pointwise
+open MulAction Set
+open scoped NNReal
 
 namespace MeasureTheory
 
 variable {G X : Type*} [Group G] [TopologicalSpace G] [IsTopologicalGroup G]
-  [SigmaCompactSpace G] [LocallyCompactSpace G] [MeasurableSpace G] [BorelSpace G]
-  [TopologicalSpace X] [T2Space X] [LocallyCompactSpace X] [FirstCountableTopology X]
-  [MeasurableSpace X] [BorelSpace X] [MulAction G X] [ContinuousSMul G X]
-  [MulAction.IsPretransitive G X] (m : Measure G) [m.IsHaarMeasure]
+  [SigmaCompactSpace G] [LocallyCompactSpace G]
+  [TopologicalSpace X] [T2Space X] [BaireSpace X] [FirstCountableTopology X]
+  [MeasurableSpace X] [OpensMeasurableSpace X]
+  [MulAction G X] [ContinuousSMul G X] [MulAction.IsPretransitive G X]
+  (μ : Measure X) [NeZero μ] [SMulInvariantMeasure G X μ]
 
-variable (μ : Measure X) [NeZero μ] [SMulInvariantMeasure G X μ]
-
-variable [IsLocallyFiniteMeasure μ] in
+variable [IsFiniteMeasureOnCompacts μ] in
 include μ in
-omit [MeasurableSpace G] [BorelSpace G] in
-/-- Let a σ-compact locally compact group act continuously and transitively on a
-first-countable locally compact Hausdorff space with a locally finite nonzero
-invariant Borel measure. The modular character is trivial on any discrete stabilizer. -/
+/-- For a continuous transitive action of a σ-compact locally compact group on a
+first-countable Hausdorff Baire space with measurable open sets, let a nonzero
+invariant measure be finite on compact sets. The modular character is trivial on
+each discrete stabilizer. -/
 theorem modularCharacter_eq_one_of_mem_stabilizer {x : X}
-    [DiscreteTopology (MulAction.stabilizer G x)] {g : G} (hg : g ∈ MulAction.stabilizer G x) :
+    [DiscreteTopology (stabilizer G x)] {g : G} (hg : g ∈ stabilizer G x) :
     Measure.modularCharacter g = 1 := by
-  rw [MulAction.mem_stabilizer_iff] at hg
-  obtain ⟨O, ho, h1, hiO⟩ := TauCeti.isLocallyInjective_smul_const (H := G) (y := x) 1
-  have : SecondCountableTopology G := TauCeti.secondCountableTopology_of_injOn_smul G x ho h1 hiO
-  have : SecondCountableTopology X :=
-    Topology.IsOpenQuotientMap.secondCountableTopology
-      (TauCeti.isOpenQuotientMap_smul_of_sigmaCompact G x)
-  obtain ⟨K, hK, hK1, hKO⟩ := exists_compact_subset ho h1
-  let U := interior K
-  have hi : InjOn (fun a : G ↦ a • x) U := hiO.mono (interior_subset.trans hKO)
-  have hinv : g⁻¹ • x = x := by rw [inv_smul_eq_iff, hg]
-  have hj : InjOn (fun a : G ↦ a • x) ((· * g) ⁻¹' U) := by
-    rw [← Set.image_mul_right']
-    apply Set.InjOn.image_of_comp
-    simpa only [Function.comp_def, mul_smul, hinv] using hi
-  have him : (fun a : G ↦ a • x) '' ((· * g) ⁻¹' U) = (fun a : G ↦ a • x) '' U := by
-    rw [← Set.image_mul_right', Set.image_image]
-    simp only [mul_smul, hinv]
-  have hpos : 0 < μ ((fun a : G ↦ a • x) '' U) :=
-    measure_isOpen_pos_of_smulInvariant_of_ne_zero G (NeZero.ne μ)
-      (isOpenMap_smul_of_sigmaCompact x _ isOpen_interior) ⟨_, mem_image_of_mem _ hK1⟩
-  have hcomp : IsCompact ((fun a : G ↦ a • x) '' K) :=
-    hK.image (continuous_id.smul continuous_const)
-  have hfin : μ ((fun a : G ↦ a • x) '' U) ≠ ∞ :=
-    measure_ne_top_of_subset (image_mono interior_subset) hcomp.measure_ne_top
-  have h := measure_image_smul_preimage_mul_right_eq_modularCharacter_mul μ g
-    (isOpenMap_smul_of_sigmaCompact x) isOpen_interior hi hj
-  rw [him] at h
-  exact ENNReal.coe_eq_one.mp ((ENNReal.mul_eq_right hpos.ne' hfin).mp h.symm)
+  have hc : Continuous (fun a : G ↦ a • x) := continuous_id.smul continuous_const
+  have := hc.continuousAt.t2Space_of_discreteTopology_stabilizer
+  obtain ⟨V, hV, h1, hi⟩ := TauCeti.isLocallyInjective_smul_const (H := G) (y := x) 1
+  have : SecondCountableTopology G := TauCeti.secondCountableTopology_of_injOn_smul x hc
+    (isOpenMap_smul_of_sigmaCompact x) hV h1 hi
+  borelize G
+  let Γ := stabilizer G x
+  have : IsClosed (Γ : Set G) := Γ.isClosed_of_discreteTopology
+  let e : orbitRel.Quotient Γ G ≃ₜ X :=
+    (QuotientGroup.quotientRightRelHomeomorphQuotientLeftRel Γ).trans
+      (TauCeti.quotientStabilizerHomeomorphOfSigmaCompact G x)
+  -- Inversion changes a right coset to a left coset before the orbit map acts.
+  have he (a : G) : e (Quotient.mk (orbitRel Γ G) a) = a⁻¹ • x :=
+    (congrArg (TauCeti.quotientStabilizerHomeomorphOfSigmaCompact G x)
+      (QuotientGroup.quotientRightRelHomeomorphQuotientLeftRel_mk Γ a)).trans
+        (TauCeti.quotientStabilizerHomeomorphOfSigmaCompact_mk G x a⁻¹)
+  let ν := μ.map e.symm
+  have : NeZero ν :=
+    ⟨(Measure.map_ne_zero_iff e.symm.measurable.aemeasurable).mpr (NeZero.ne μ)⟩
+  have : IsFiniteMeasureOnCompacts ν := by
+    refine ⟨fun K hK ↦ ?_⟩
+    rw [Measure.map_apply e.symm.measurable hK.measurableSet]
+    exact (e.symm.isCompact_preimage.2 hK).measure_lt_top
+  have : SMulInvariantMeasure Gᵐᵒᵖ (orbitRel.Quotient Γ G) ν := by
+    -- Right translation on the quotient acts on the space by the inverse element.
+    let : SMul Gᵐᵒᵖ X := ⟨fun u y ↦ u.unop⁻¹ • y⟩
+    have : SMulInvariantMeasure Gᵐᵒᵖ X μ :=
+      ⟨fun u _ hs ↦ SMulInvariantMeasure.measure_preimage_smul u.unop⁻¹ hs⟩
+    refine smulInvariantMeasure_map μ e.symm ?_ e.symm.measurable
+    intro u y
+    obtain ⟨q, rfl⟩ := e.surjective y
+    rw [e.symm_apply_apply]
+    apply e.injective
+    rw [e.apply_symm_apply]
+    induction q using Quotient.inductionOn with
+    | _ a =>
+      -- On representatives, the two actions are inverse translation and right multiplication.
+      change u.unop⁻¹ • e (Quotient.mk (orbitRel Γ G) a) =
+        e (Quotient.mk (orbitRel Γ G) (a * u.unop))
+      rw [he, he, mul_inv_rev, mul_smul]
+  rw [Γ.modularCharacter_coe_eq_of_smulInvariantMeasure (ρ := ν) ⟨g, hg⟩,
+    TauCeti.modularCharacter_eq_one_of_discreteTopology]
 
 variable [IsFiniteMeasure μ]
 
+variable [MeasurableSpace G] [BorelSpace G] (m : Measure G) [m.IsHaarMeasure] in
 include μ in
-omit [MeasurableSpace G] [BorelSpace G] in
 /-- Let a σ-compact locally compact group act continuously and transitively on a
-first-countable locally compact Hausdorff space with a finite nonzero invariant
-Borel measure. If one stabilizer is discrete, the modular character is trivial
-on the whole group. -/
-theorem modularCharacter_eq_one_of_discreteTopology_stabilizer (x : X)
-    [DiscreteTopology (MulAction.stabilizer G x)] :
-    (Measure.modularCharacter : G →* ℝ≥0) = 1 := by
-  apply MonoidHom.ext
-  exact monoidHom_apply_eq_one_of_eq_one_on_stabilizer (G := G) μ Measure.modularCharacter
-    TauCeti.continuous_modularCharacter x
-    (fun _ hy ↦ modularCharacter_eq_one_of_mem_stabilizer μ hy)
+first-countable Hausdorff Baire space with measurable open sets and a finite nonzero
+invariant measure. If one stabilizer is discrete, every left Haar measure is right invariant. -/
+theorem Measure.isMulRightInvariant_of_discreteTopology_stabilizer (x : X)
+    [DiscreteTopology (stabilizer G x)] : m.IsMulRightInvariant := by
+  have hc : Continuous (fun a : G ↦ a • x) := continuous_id.smul continuous_const
+  obtain ⟨V, hV, h1, hi⟩ := TauCeti.isLocallyInjective_smul_const (H := G) (y := x) 1
+  have : SecondCountableTopology G := TauCeti.secondCountableTopology_of_injOn_smul x hc
+    (isOpenMap_smul_of_sigmaCompact x) hV h1 hi
+  have hpos : 0 < μ (orbit G x) := by
+    rw [orbit_eq_univ]
+    exact Measure.measure_univ_pos.mpr (NeZero.ne μ)
+  exact (isLattice_stabilizer_of_orbit hc hpos (measure_lt_top μ _) m).isMulRightInvariant
 
 include μ in
-/-- Let a σ-compact locally compact group act continuously and transitively on a
-first-countable locally compact Hausdorff space with a finite nonzero invariant
-Borel measure. If one stabilizer is discrete, every left Haar measure on the Borel
-sets of the group is right invariant. -/
-theorem Measure.isMulRightInvariant_of_discreteTopology_stabilizer (x : X)
-    [DiscreteTopology (MulAction.stabilizer G x)] : m.IsMulRightInvariant :=
-  (Measure.modularCharacter_eq_one_iff_isMulRightInvariant m).mp
-    (modularCharacter_eq_one_of_discreteTopology_stabilizer μ x)
+/-- For a continuous transitive action of a σ-compact locally compact group on a
+first-countable Hausdorff Baire space with measurable open sets and a finite nonzero
+invariant measure, one discrete stabilizer implies that the modular character is trivial. -/
+theorem modularCharacter_eq_one_of_discreteTopology_stabilizer (x : X)
+    [DiscreteTopology (stabilizer G x)] :
+    (Measure.modularCharacter : G →* ℝ≥0) = 1 := by
+  borelize G
+  have := Measure.isMulRightInvariant_of_discreteTopology_stabilizer μ (Measure.haar : Measure G) x
+  exact Measure.modularCharacter_eq_one_of_isMulRightInvariant (Measure.haar : Measure G)
 
 end MeasureTheory

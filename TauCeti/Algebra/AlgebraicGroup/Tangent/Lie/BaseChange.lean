@@ -50,6 +50,11 @@ dual for `S ⊗[R] H`, again with no flatness assumption.
 
 * `TauCeti.tangentBaseChangeLieEquiv`: tangent vectors of `K ⊗[R] H` over `K` are the
   `K`-valued tangent vectors of `H`.
+* `TauCeti.sum_basis_smul_tangentBaseChangeLieEquiv`: for a finite basis of `K` over `R`, a tangent
+  vector of `K ⊗[R] H` in terms of tangent vectors of `H`.
+* `Derivation.tangentBaseChangeScalarLieEquiv`: if the cotangent space at the identity is finite
+  projective, the Lie algebra of `Spec (K ⊗[R] H)` is the extension of scalars of the Lie algebra
+  of `Spec H`, both as Lie algebras of derivations.
 * `TauCeti.Bialgebra.leftInvariantDerivation_tangentBaseChangeLieEquiv_tmul`: the left-invariant
   vector field of the extension of a `K`-valued tangent vector, on `s ⊗ h`.
 * `TauCeti.Bialgebra.leftInvariantDerivation_tangentBaseChangeLieEquiv_mapValue`: the
@@ -284,6 +289,28 @@ theorem tangentBaseChangeLieEquiv_symm_apply
   rw [tangentBaseChangeLinearEquiv_symm_apply]
   exact restrictTangent_apply d h
 
+/-- **Real and imaginary parts of a tangent vector, for any basis.** If `K` has a finite basis `b`
+over `R`, then a tangent vector of `K ⊗[R] H` over `K` is the combination with coefficients `b i` of
+the extensions of tangent vectors of `H` over `R`, namely of its coordinates for `b`. For `ℂ` over
+`ℝ` and the basis `1, i`, these are its real and imaginary part. -/
+theorem sum_basis_smul_tangentBaseChangeLieEquiv {ι : Type*} [Fintype ι] (b : Module.Basis ι R K)
+    (D : Derivation K (K ⊗[R] H) (Bialgebra.CounitAlgebra K (K ⊗[R] H) K)) :
+    ∑ i, b i • tangentBaseChangeLieEquiv (Derivation.mapValue (Algebra.ofId R K)
+      (Derivation.mapValueLinear (b.coord i) (tangentBaseChangeLieEquiv.symm D))) = D := by
+  have h : ∑ i, b i • Derivation.mapValue (Algebra.ofId R K)
+      (Derivation.mapValueLinear (b.coord i) (tangentBaseChangeLieEquiv.symm D)) =
+        tangentBaseChangeLieEquiv.symm D := by
+    refine Derivation.ext fun h ↦ (Bialgebra.CounitAlgebra.algEquivSelf R H K).injective ?_
+    rw [_root_.sum_apply, map_sum]
+    simp only [algEquivSelf_derivation_smul_apply, Derivation.mapValue_apply,
+      Bialgebra.CounitAlgebra.algEquivSelf_map, Derivation.algEquivSelf_mapValueLinear_apply,
+      Algebra.ofId_apply, Module.Basis.coord_apply, mul_comm (b _), ← Algebra.smul_def, b.sum_repr]
+  let e := (tangentBaseChangeLieEquiv (R := R) (K := K) (H := H)).toLinearEquiv
+  -- `e` is linear for the scalar action in the Lie algebra structure of the tangent vectors. It is
+  -- the action on derivations only after unfolding instances, so `map_smul` does not rewrite here.
+  refine (Finset.sum_congr rfl fun i _ ↦ (e.map_smul (b i) _).symm).trans ?_
+  rw [← map_sum, h, LieEquiv.coe_toLinearEquiv, LieEquiv.apply_symm_apply]
+
 /-- **The comparison of tangent vectors is natural in the monoid**: for a bialgebra morphism
 `φ : H →ₐc[R] L`, extending the pullback of a `K`-valued tangent vector `d` of `L` along `φ`
 gives the pullback of the extension of `d` along the base change `id ⊗ φ`. -/
@@ -302,6 +329,54 @@ theorem _root_.BialgHom.tangentBaseChangeLieEquiv_derivationComp {L : Type*} [Co
     Bialgebra.TensorProduct.map_tmul, BialgHom.id_apply, one_mul]
 
 end
+
+section ScalarExtension
+
+variable (R K H : Type*) [CommRing R] [CommRing K] [CommRing H] [Algebra R K] [Bialgebra R H]
+  [Module.Finite R (Bialgebra.CotangentSpace R H)]
+  [Module.Projective R (Bialgebra.CotangentSpace R H)]
+
+/-- **The Lie algebra of a base change is the extension of scalars of the Lie algebra**, if the
+cotangent space at the identity is finite projective. Both sides are Lie algebras of counit-valued
+derivations; `Derivation.cotangentDualBaseChangeLieEquiv` is the version for the duals of the
+cotangent spaces. -/
+noncomputable def _root_.Derivation.tangentBaseChangeScalarLieEquiv :
+    K ⊗[R] Derivation R H (Bialgebra.CounitAlgebra R H R) ≃ₗ⁅K⁆
+      Derivation K (K ⊗[R] H) (Bialgebra.CounitAlgebra K (K ⊗[R] H) K) :=
+  (LieEquiv.baseChange K Derivation.cotangentDualLieEquiv.symm).trans
+    (Derivation.tangentScalarExtensionLieEquiv.trans tangentBaseChangeLieEquiv)
+
+variable {R K H} in
+/-- The tensor `a ⊗ d` corresponds to `a` times the `K`-linear extension of the tangent vector
+`d`. -/
+@[simp]
+theorem _root_.Derivation.tangentBaseChangeScalarLieEquiv_tmul (a : K)
+    (d : Derivation R H (Bialgebra.CounitAlgebra R H R)) :
+    Derivation.tangentBaseChangeScalarLieEquiv R K H (a ⊗ₜ d) =
+      a • tangentBaseChangeLieEquiv (Derivation.mapValue (Algebra.ofId R K) d) := by
+  rw [Derivation.tangentBaseChangeScalarLieEquiv, LieEquiv.trans_apply, LieEquiv.trans_apply,
+    LieEquiv.baseChange_tmul, Derivation.tangentScalarExtensionLieEquiv_apply,
+    Derivation.tangentScalarExtensionEquiv_tmul, map_smul, ← Derivation.cotangentDualLieEquiv_apply,
+    LieEquiv.apply_symm_apply]
+
+variable {R K H} in
+/-- **The two models of the Lie algebra are compatible with extension of scalars.** Under cotangent
+duality, `Derivation.tangentBaseChangeScalarLieEquiv` corresponds to
+`Derivation.tangentScalarExtensionEquiv`, followed by the extension of `K`-valued tangent vectors of
+`H` to `K ⊗[R] H`. By `Derivation.cotangentLinearEquiv_cotangentDualBaseChangeEquiv` this is the
+comparison `Derivation.cotangentDualBaseChangeEquiv` of the duals of the cotangent spaces. -/
+theorem _root_.Derivation.tangentBaseChangeScalarLieEquiv_baseChange_cotangentLinearEquiv
+    (x : K ⊗[R] Module.Dual R (Bialgebra.CotangentSpace R H)) :
+    Derivation.tangentBaseChangeScalarLieEquiv R K H
+        ((Derivation.cotangentLinearEquiv (R := R) (A := H) (B := R)).baseChange R K _ _ x) =
+      tangentBaseChangeLieEquiv (Derivation.tangentScalarExtensionEquiv x) := by
+  induction x using TensorProduct.inductionOn with
+  | add x y hx hy => simp only [map_add, hx, hy]
+  | tmul a x =>
+    rw [LinearEquiv.baseChange_tmul, Derivation.tangentBaseChangeScalarLieEquiv_tmul,
+      Derivation.tangentScalarExtensionEquiv_tmul, map_smul]
+
+end ScalarExtension
 
 /-- Extension of the ground field preserves the dimension of the Lie algebra of an affine
 monoid. This compares the Lie algebras of the original and base-changed coordinate rings, not
@@ -327,17 +402,12 @@ theorem isKilling_lie_baseChange_iff {k K H : Type*} [Field k] [Field K] [Algebr
         (Derivation K (K ⊗[k] H) (Bialgebra.CounitAlgebra K (K ⊗[k] H) K)) ↔
       LieAlgebra.IsKilling k (Derivation k H (Bialgebra.CounitAlgebra k H k)) := by
   by_cases hV : Module.Finite k (Bialgebra.CotangentSpace k H)
-  · let e := Derivation.tangentScalarExtensionLieEquiv.trans
-      (tangentBaseChangeLieEquiv (R := k) (K := K) (H := H))
+  · let e := Derivation.tangentBaseChangeScalarLieEquiv k K H
     constructor
     · intro
-      have := LieAlgebra.isKilling_of_equiv e.symm
-      have := (isKilling_baseChange_iff k K _).1 this
-      exact LieAlgebra.isKilling_of_equiv Derivation.cotangentDualLieEquiv
-    · intro
-      have : LieAlgebra.IsKilling k (Module.Dual k (Bialgebra.CotangentSpace k H)) :=
-        LieAlgebra.isKilling_of_equiv Derivation.cotangentDualLieEquiv.symm
-      have := (isKilling_baseChange_iff k K _).2 this
+      exact (isKilling_baseChange_iff k K _).1 (LieAlgebra.isKilling_of_equiv e.symm)
+    · intro hk
+      have := (isKilling_baseChange_iff k K _).2 hk
       exact LieAlgebra.isKilling_of_equiv e
   · refine iff_of_false (fun hK ↦ hV ?_) (fun hk ↦ hV ?_)
     · have := finite_of_isKilling (R := K)

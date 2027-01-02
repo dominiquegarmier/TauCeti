@@ -9,6 +9,7 @@ public import TauCeti.GroupTheory.Coset.Basic
 public import TauCeti.RepresentationTheory.Induction.FiniteDimensional.Basic
 import TauCeti.GroupTheory.GroupAction.Quotient.Basic
 import TauCeti.LinearAlgebra.Dimension.Pi
+import TauCeti.RingTheory.Finiteness.Pi
 
 /-!
 # Induction in free left-coset coordinates
@@ -32,6 +33,11 @@ coinduction, with no finiteness assumption on `S`. In them `g` permutes the cose
 (`Representation.coindVEquivPi_conj_coind`). An element of the normal core of `S` fixes every coset,
 so it acts diagonally (`Representation.coindVEquivPi_conj_coind_of_mem_normalCore`). The rank of the
 coinduced module is read off from these coordinates (`Representation.finrank_coindV`).
+
+Through these coordinates, coinduction from a subgroup of finite index preserves finite free
+modules (`Representation.free_coindV`, `Representation.moduleFinite_coindV`). Conversely, if the
+coinduced module of a nonzero module is finite, then `S` has finite index
+(`Representation.finiteIndex_of_moduleFinite_coindV`).
 
 ## References
 
@@ -208,6 +214,16 @@ theorem coindVEquivPi_conj_coind (g : G) :
     quotientRightRelEquivQuotientLeftRel_symm_smul]
   exact coindSubtypeEquivPi_ρ_apply (Rep.of ρ) g f _
 
+/-- At a left coset `q`, the coinduced action of `g` takes the coordinate at `g⁻¹ • q`
+and applies the subgroup correction given by the corresponding right-coset factor. -/
+theorem coindVEquivPi_apply_coind (g : G) (u : coindV S.subtype ρ) (q : G ⧸ S) :
+    coindVEquivPi S ρ (coind S.subtype ρ g u) q =
+      ρ (rightCosetFactor (((quotientRightRelEquivQuotientLeftRel S).symm q).out * g))
+        (coindVEquivPi S ρ u (g⁻¹ • q)) := by
+  have h := LinearMap.congr_fun (coindVEquivPi_conj_coind S ρ g) (coindVEquivPi S ρ u)
+  simpa only [LinearEquiv.conj_apply_apply, LinearEquiv.symm_apply_apply, LinearMap.comp_apply,
+    LinearMap.pi_apply, LinearMap.proj_apply, LinearMap.funLeft_apply] using congrFun h q
+
 /-- **Elements of the normal core act diagonally on a coinduced representation.** If every conjugate
 of `g` lies in `S`, then `g` fixes every coset, and in the coordinates
 `Representation.coindVEquivPi` it acts on the coordinate at `q` by `ρ (t * g * t⁻¹)`, where `t` is
@@ -226,5 +242,23 @@ theorem coindVEquivPi_conj_coind_of_mem_normalCore {g : G} (hg : g ∈ S.normalC
   refine rightCosetFactor_eq_of_fixed S g _ ?_
   rw [← S.out_mul_mul_out_inv_mem_iff]
   exact hg _
+
+/-- Coinduction from a subgroup of finite index preserves free modules. -/
+instance free_coindV [S.FiniteIndex] [Module.Free k V] : Module.Free k (coindV S.subtype ρ) :=
+  .of_equiv (coindVEquivPi S ρ).symm
+
+/-- Coinduction from a subgroup of finite index preserves finite modules. -/
+instance moduleFinite_coindV [S.FiniteIndex] [Module.Finite k V] :
+    Module.Finite k (coindV S.subtype ρ) :=
+  .equiv (coindVEquivPi S ρ).symm
+
+/-- If the coinduced module of a nonzero module is finite, then `S` has finite index: the
+coinduced module is `G ⧸ S → V` (`Representation.coindVEquivPi`), and an infinite power of a
+nonzero module is not finite (`Module.not_finite_pi_of_infinite`). -/
+theorem finiteIndex_of_moduleFinite_coindV [Nontrivial V]
+    [Module.Finite k (coindV S.subtype ρ)] : S.FiniteIndex := by
+  have : Finite (G ⧸ S) := not_infinite_iff_finite.1 fun _ ↦
+    Module.not_finite_pi_of_infinite (.equiv (coindVEquivPi S ρ))
+  exact Subgroup.finiteIndex_of_finite_quotient
 
 end Representation
